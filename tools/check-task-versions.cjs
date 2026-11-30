@@ -34,6 +34,7 @@ const compare = (a,b) => {
 };
 const taskSource = (p,name) => {
   const prefix = (isGit ? 'tasks/' : '') + name + '/';
+  if (project === 'azure-pipelines-tasks-trivy' && p === 'lib/installer.js') return name === 'TrivyInstaller';
   return p === prefix + 'task.json' || p === prefix + 'index.js' ||
     p === prefix + 'index.cjs' || p === prefix + 'contract.json' || p.startsWith(prefix + 'lib/') ||
     p.startsWith(sharedPrefix);
@@ -70,7 +71,11 @@ function selfTest() {
   assert.ok(!packageSource('README.md'));
   assert.ok(packageSource('LICENSE'));
   assert.deepEqual(incompatible({inputs:[{name:'a',type:'string',required:false}]},{inputs:[]}),['a removido']);
-  console.log('OK: 8 verificações internas de governança');
+  if (project === 'azure-pipelines-tasks-trivy') {
+    assert.ok(taskSource('lib/installer.js','TrivyInstaller'));
+    assert.ok(!taskSource('lib/installer.js','TrivyScan'));
+  }
+  console.log('OK: verificações internas de governança');
 }
 if (process.argv.includes('--self-test')) {
   selfTest();
