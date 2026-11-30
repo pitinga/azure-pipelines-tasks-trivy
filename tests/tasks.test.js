@@ -50,7 +50,8 @@ test('command build does not invoke a shell or interpolate target', () => {
   const vals = {command:'image',target:'registry/app:v1; echo SECRET',severity:'CRITICAL',format:'json',exitCode:'1', output:'report.json',imageSrc:'docker'};
   const read = (name, fallback = '') => vals[name] ?? fallback;
   const r = buildArgs(read, () => false);
-  assert.deepEqual(r.args.slice(-3), ['--image-src=docker','--','registry/app:v1; echo SECRET']);
+  assert.deepEqual(r.args.slice(-2), ['--','registry/app:v1; echo SECRET']);
+  assert.ok(r.args.includes('--image-src=docker'));
   assert.equal(r.args[0], 'image');
 });
 test('flags / exitCode validation and escapes', () => {
