@@ -7,11 +7,9 @@
   "scripts": {
     "test": "node tools/prepare.js && node --test tests/*.test.js",
     "check": "node tools/prepare.js && node --check lib/ado.js && node --check lib/cli.js && node --check lib/installer.js && node --check TrivyInstaller/index.js && node --check TrivyScan/index.js && node --test tests/*.test.js",
-    "package:vsix": "node tools/prepare.js && tfx extension create --manifest-globs vss-extension.json --output-path dist",
-    "verify:vsix": "node tools/verify-vsix.js"
-  },
-  "devDependencies": {
-    "tfx-cli": "0.24.2"
+    "package:vsix": "node tools/prepare.js && npm run tfx:install && node .github/tools/tfx/node_modules/tfx-cli/_build/tfx-cli.js extension create --manifest-globs vss-extension.json --output-path dist",
+    "verify:vsix": "node tools/verify-vsix.js",
+    "tfx:install": "npm ci --prefix .github/tools/tfx --ignore-scripts --no-fund --no-audit && npm audit --prefix .github/tools/tfx --audit-level=low"
   },
   "engines": {
     "node": ">=24"
