@@ -102,7 +102,23 @@ async function extract(archive, dest) {
   if (process.platform === 'win32') {
     const safeArchive = archive.replace(/'/g, "''");
     const safeDest = dest.replace(/'/g, "''");
-    const command = `Expand-Archive -LiteralPath '${safeArchive}' -DestinationPath '${safeDest}' -Force`;
+    // Use the built-in .NET ZIP API instead of a potentially mismatched
+    // Microsoft.PowerShell.Archive module. Extract only the expected root entry.
+    const command = [
+      "$ErrorActionPreference = 'Stop'",
+      "Add-Type -AssemblyName System.IO.Compression.FileSystem",
+      `$zip = [System.IO.Compression.ZipFile]::OpenRead('${safeArchive}')`,
+      "try {",
+      "  $entries = @($zip.Entries | Where-Object { $_.FullName -ceq 'trivy.exe' })",
+      "  if ($entries.Count -ne 1) { throw 'Expected exactly one root trivy.exe entry' }",
+      `  $destination = [System.IO.Path]::Combine('${safeDest}', 'trivy.exe')`,
+      "  $source = $entries[0].Open()",
+      "  try {",
+      "    $file = [System.IO.File]::Open($destination, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)",
+      "    try { $source.CopyTo($file) } finally { $file.Dispose() }",
+      "  } finally { $source.Dispose() }",
+      "} finally { $zip.Dispose() }"
+    ].join('\n');
     const encoded = Buffer.from(command, 'utf16le').toString('base64');
     await execute('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded]);
   } else {
