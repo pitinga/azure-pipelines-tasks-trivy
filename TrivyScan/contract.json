@@ -1,0 +1,695 @@
+{
+  "baseline": "0.76.2",
+  "flags": [
+    {
+      "name": "all",
+      "flag": "all",
+      "type": "bool"
+    },
+    {
+      "name": "ansibleExtraVars",
+      "flag": "ansible-extra-vars",
+      "type": "strings"
+    },
+    {
+      "name": "ansibleInventory",
+      "flag": "ansible-inventory",
+      "type": "strings"
+    },
+    {
+      "name": "ansiblePlaybook",
+      "flag": "ansible-playbook",
+      "type": "strings"
+    },
+    {
+      "name": "awsRegion",
+      "flag": "aws-region",
+      "type": "string"
+    },
+    {
+      "name": "branch",
+      "flag": "branch",
+      "type": "string"
+    },
+    {
+      "name": "burst",
+      "flag": "burst",
+      "type": "int"
+    },
+    {
+      "name": "cacert",
+      "flag": "cacert",
+      "type": "string"
+    },
+    {
+      "name": "cacheBackend",
+      "flag": "cache-backend",
+      "type": "string"
+    },
+    {
+      "name": "cacheDir",
+      "flag": "cache-dir",
+      "type": "string"
+    },
+    {
+      "name": "cacheTtl",
+      "flag": "cache-ttl",
+      "type": "duration"
+    },
+    {
+      "name": "cfParams",
+      "flag": "cf-params",
+      "type": "strings"
+    },
+    {
+      "name": "checkNamespaces",
+      "flag": "check-namespaces",
+      "type": "strings"
+    },
+    {
+      "name": "checksBundle",
+      "flag": "checks-bundle",
+      "type": "bool"
+    },
+    {
+      "name": "checksBundleRepository",
+      "flag": "checks-bundle-repository",
+      "type": "string"
+    },
+    {
+      "name": "commit",
+      "flag": "commit",
+      "type": "string"
+    },
+    {
+      "name": "compliance",
+      "flag": "compliance",
+      "type": "string"
+    },
+    {
+      "name": "config",
+      "flag": "config",
+      "type": "string"
+    },
+    {
+      "name": "configCheck",
+      "flag": "config-check",
+      "type": "strings"
+    },
+    {
+      "name": "configData",
+      "flag": "config-data",
+      "type": "strings"
+    },
+    {
+      "name": "configFileSchemas",
+      "flag": "config-file-schemas",
+      "type": "strings"
+    },
+    {
+      "name": "customHeaders",
+      "flag": "custom-headers",
+      "type": "strings"
+    },
+    {
+      "name": "dbRepository",
+      "flag": "db-repository",
+      "type": "strings"
+    },
+    {
+      "name": "debug",
+      "flag": "debug",
+      "type": "bool"
+    },
+    {
+      "name": "dependencyTree",
+      "flag": "dependency-tree",
+      "type": "bool"
+    },
+    {
+      "name": "detectionPriority",
+      "flag": "detection-priority",
+      "type": "string"
+    },
+    {
+      "name": "disableNodeCollector",
+      "flag": "disable-node-collector",
+      "type": "bool"
+    },
+    {
+      "name": "disableTelemetry",
+      "flag": "disable-telemetry",
+      "type": "bool"
+    },
+    {
+      "name": "distro",
+      "flag": "distro",
+      "type": "string"
+    },
+    {
+      "name": "dockerHost",
+      "flag": "docker-host",
+      "type": "string"
+    },
+    {
+      "name": "downloadDbOnly",
+      "flag": "download-db-only",
+      "type": "bool"
+    },
+    {
+      "name": "downloadJavaDbOnly",
+      "flag": "download-java-db-only",
+      "type": "bool"
+    },
+    {
+      "name": "enableModules",
+      "flag": "enable-modules",
+      "type": "strings"
+    },
+    {
+      "name": "excludeKinds",
+      "flag": "exclude-kinds",
+      "type": "strings"
+    },
+    {
+      "name": "excludeNamespaces",
+      "flag": "exclude-namespaces",
+      "type": "strings"
+    },
+    {
+      "name": "excludeNodes",
+      "flag": "exclude-nodes",
+      "type": "strings"
+    },
+    {
+      "name": "excludeOwned",
+      "flag": "exclude-owned",
+      "type": "bool"
+    },
+    {
+      "name": "exitCode",
+      "flag": "exit-code",
+      "type": "int"
+    },
+    {
+      "name": "exitOnEol",
+      "flag": "exit-on-eol",
+      "type": "int"
+    },
+    {
+      "name": "filePatterns",
+      "flag": "file-patterns",
+      "type": "strings"
+    },
+    {
+      "name": "format",
+      "flag": "format",
+      "type": "string"
+    },
+    {
+      "name": "generateDefaultConfig",
+      "flag": "generate-default-config",
+      "type": "bool"
+    },
+    {
+      "name": "helmApiVersions",
+      "flag": "helm-api-versions",
+      "type": "strings"
+    },
+    {
+      "name": "helmKubeVersion",
+      "flag": "helm-kube-version",
+      "type": "string"
+    },
+    {
+      "name": "helmSet",
+      "flag": "helm-set",
+      "type": "strings"
+    },
+    {
+      "name": "helmSetFile",
+      "flag": "helm-set-file",
+      "type": "strings"
+    },
+    {
+      "name": "helmSetString",
+      "flag": "helm-set-string",
+      "type": "strings"
+    },
+    {
+      "name": "helmValues",
+      "flag": "helm-values",
+      "type": "strings"
+    },
+    {
+      "name": "help",
+      "flag": "help",
+      "type": "bool"
+    },
+    {
+      "name": "ignorePolicy",
+      "flag": "ignore-policy",
+      "type": "string"
+    },
+    {
+      "name": "ignoreStatus",
+      "flag": "ignore-status",
+      "type": "strings"
+    },
+    {
+      "name": "ignoreUnfixed",
+      "flag": "ignore-unfixed",
+      "type": "bool"
+    },
+    {
+      "name": "ignoredLicenses",
+      "flag": "ignored-licenses",
+      "type": "strings"
+    },
+    {
+      "name": "ignorefile",
+      "flag": "ignorefile",
+      "type": "string"
+    },
+    {
+      "name": "imageConfigScanners",
+      "flag": "image-config-scanners",
+      "type": "strings"
+    },
+    {
+      "name": "imageSrc",
+      "flag": "image-src",
+      "type": "strings"
+    },
+    {
+      "name": "includeDeprecatedChecks",
+      "flag": "include-deprecated-checks",
+      "type": "bool"
+    },
+    {
+      "name": "includeDevDeps",
+      "flag": "include-dev-deps",
+      "type": "bool"
+    },
+    {
+      "name": "includeKinds",
+      "flag": "include-kinds",
+      "type": "strings"
+    },
+    {
+      "name": "includeNamespaces",
+      "flag": "include-namespaces",
+      "type": "strings"
+    },
+    {
+      "name": "includeNonFailures",
+      "flag": "include-non-failures",
+      "type": "bool"
+    },
+    {
+      "name": "input",
+      "flag": "input",
+      "type": "string"
+    },
+    {
+      "name": "insecure",
+      "flag": "insecure",
+      "type": "bool"
+    },
+    {
+      "name": "javaDb",
+      "flag": "java-db",
+      "type": "bool"
+    },
+    {
+      "name": "javaDbRepository",
+      "flag": "java-db-repository",
+      "type": "strings"
+    },
+    {
+      "name": "k8sVersion",
+      "flag": "k8s-version",
+      "type": "string"
+    },
+    {
+      "name": "kubeconfig",
+      "flag": "kubeconfig",
+      "type": "string"
+    },
+    {
+      "name": "licenseConfidenceLevel",
+      "flag": "license-confidence-level",
+      "type": "float"
+    },
+    {
+      "name": "licenseFull",
+      "flag": "license-full",
+      "type": "bool"
+    },
+    {
+      "name": "listAllPkgs",
+      "flag": "list-all-pkgs",
+      "type": "bool"
+    },
+    {
+      "name": "listen",
+      "flag": "listen",
+      "type": "string"
+    },
+    {
+      "name": "maxImageSize",
+      "flag": "max-image-size",
+      "type": "string"
+    },
+    {
+      "name": "misconfigScanners",
+      "flag": "misconfig-scanners",
+      "type": "strings"
+    },
+    {
+      "name": "moduleDir",
+      "flag": "module-dir",
+      "type": "string"
+    },
+    {
+      "name": "noProgress",
+      "flag": "no-progress",
+      "type": "bool"
+    },
+    {
+      "name": "nodeCollectorImageref",
+      "flag": "node-collector-imageref",
+      "type": "string"
+    },
+    {
+      "name": "nodeCollectorNamespace",
+      "flag": "node-collector-namespace",
+      "type": "string"
+    },
+    {
+      "name": "offlineScan",
+      "flag": "offline-scan",
+      "type": "bool"
+    },
+    {
+      "name": "output",
+      "flag": "output",
+      "type": "string"
+    },
+    {
+      "name": "outputPluginArg",
+      "flag": "output-plugin-arg",
+      "type": "string"
+    },
+    {
+      "name": "parallel",
+      "flag": "parallel",
+      "type": "int"
+    },
+    {
+      "name": "password",
+      "flag": "password",
+      "type": "strings"
+    },
+    {
+      "name": "passwordStdin",
+      "flag": "password-stdin",
+      "type": "bool"
+    },
+    {
+      "name": "pkgRelationships",
+      "flag": "pkg-relationships",
+      "type": "strings"
+    },
+    {
+      "name": "pkgTypes",
+      "flag": "pkg-types",
+      "type": "strings"
+    },
+    {
+      "name": "platform",
+      "flag": "platform",
+      "type": "string"
+    },
+    {
+      "name": "podmanHost",
+      "flag": "podman-host",
+      "type": "string"
+    },
+    {
+      "name": "qps",
+      "flag": "qps",
+      "type": "float"
+    },
+    {
+      "name": "quiet",
+      "flag": "quiet",
+      "type": "bool"
+    },
+    {
+      "name": "rawConfigScanners",
+      "flag": "raw-config-scanners",
+      "type": "strings"
+    },
+    {
+      "name": "redisCa",
+      "flag": "redis-ca",
+      "type": "string"
+    },
+    {
+      "name": "redisCert",
+      "flag": "redis-cert",
+      "type": "string"
+    },
+    {
+      "name": "redisKey",
+      "flag": "redis-key",
+      "type": "string"
+    },
+    {
+      "name": "redisTls",
+      "flag": "redis-tls",
+      "type": "bool"
+    },
+    {
+      "name": "registryToken",
+      "flag": "registry-token",
+      "type": "string"
+    },
+    {
+      "name": "regoErrorLimit",
+      "flag": "rego-error-limit",
+      "type": "int"
+    },
+    {
+      "name": "rekorUrl",
+      "flag": "rekor-url",
+      "type": "string"
+    },
+    {
+      "name": "removedPkgs",
+      "flag": "removed-pkgs",
+      "type": "bool"
+    },
+    {
+      "name": "renderCause",
+      "flag": "render-cause",
+      "type": "strings"
+    },
+    {
+      "name": "report",
+      "flag": "report",
+      "type": "string"
+    },
+    {
+      "name": "sbomSources",
+      "flag": "sbom-sources",
+      "type": "strings"
+    },
+    {
+      "name": "scanCache",
+      "flag": "scan-cache",
+      "type": "bool"
+    },
+    {
+      "name": "scanners",
+      "flag": "scanners",
+      "type": "strings"
+    },
+    {
+      "name": "secretConfig",
+      "flag": "secret-config",
+      "type": "string"
+    },
+    {
+      "name": "server",
+      "flag": "server",
+      "type": "string"
+    },
+    {
+      "name": "severity",
+      "flag": "severity",
+      "type": "strings"
+    },
+    {
+      "name": "showSuppressed",
+      "flag": "show-suppressed",
+      "type": "bool"
+    },
+    {
+      "name": "skipCheckUpdate",
+      "flag": "skip-check-update",
+      "type": "bool"
+    },
+    {
+      "name": "skipDbUpdate",
+      "flag": "skip-db-update",
+      "type": "bool"
+    },
+    {
+      "name": "skipDirs",
+      "flag": "skip-dirs",
+      "type": "strings"
+    },
+    {
+      "name": "skipFiles",
+      "flag": "skip-files",
+      "type": "strings"
+    },
+    {
+      "name": "skipImages",
+      "flag": "skip-images",
+      "type": "bool"
+    },
+    {
+      "name": "skipJavaDbUpdate",
+      "flag": "skip-java-db-update",
+      "type": "bool"
+    },
+    {
+      "name": "skipVersionCheck",
+      "flag": "skip-version-check",
+      "type": "bool"
+    },
+    {
+      "name": "skipVexRepoUpdate",
+      "flag": "skip-vex-repo-update",
+      "type": "bool"
+    },
+    {
+      "name": "tableMode",
+      "flag": "table-mode",
+      "type": "strings"
+    },
+    {
+      "name": "tag",
+      "flag": "tag",
+      "type": "string"
+    },
+    {
+      "name": "template",
+      "flag": "template",
+      "type": "string"
+    },
+    {
+      "name": "tfExcludeDownloadedModules",
+      "flag": "tf-exclude-downloaded-modules",
+      "type": "bool"
+    },
+    {
+      "name": "tfVars",
+      "flag": "tf-vars",
+      "type": "strings"
+    },
+    {
+      "name": "timeout",
+      "flag": "timeout",
+      "type": "duration"
+    },
+    {
+      "name": "token",
+      "flag": "token",
+      "type": "string"
+    },
+    {
+      "name": "tokenHeader",
+      "flag": "token-header",
+      "type": "string"
+    },
+    {
+      "name": "tolerations",
+      "flag": "tolerations",
+      "type": "strings"
+    },
+    {
+      "name": "traceRego",
+      "flag": "trace-rego",
+      "type": "bool"
+    },
+    {
+      "name": "username",
+      "flag": "username",
+      "type": "strings"
+    },
+    {
+      "name": "version",
+      "flag": "version",
+      "type": "bool"
+    },
+    {
+      "name": "vex",
+      "flag": "vex",
+      "type": "strings"
+    },
+    {
+      "name": "vexRepo",
+      "flag": "vex-repo",
+      "type": "bool"
+    },
+    {
+      "name": "vulnDb",
+      "flag": "vuln-db",
+      "type": "bool"
+    },
+    {
+      "name": "vulnSeveritySource",
+      "flag": "vuln-severity-source",
+      "type": "strings"
+    }
+  ],
+  "commands": [
+    "",
+    "image",
+    "fs",
+    "rootfs",
+    "repo",
+    "config",
+    "sbom",
+    "k8s",
+    "vm",
+    "convert",
+    "clean",
+    "server",
+    "version",
+    "module",
+    "module install",
+    "module uninstall",
+    "plugin",
+    "plugin info",
+    "plugin install",
+    "plugin list",
+    "plugin run",
+    "plugin search",
+    "plugin uninstall",
+    "plugin update",
+    "plugin upgrade",
+    "registry",
+    "registry login",
+    "registry logout",
+    "vex",
+    "vex repo",
+    "vex repo download",
+    "vex repo init",
+    "vex repo list"
+  ]
+}

@@ -4,7 +4,7 @@ Execute o **Trivy** em pipelines Azure DevOps utilizando duas tasks independente
 
 | Task | Finalidade |
 | --- | --- |
-| **Trivy Installer** (`TrivyInstaller@0`) | Instala a versão estável mais recente ou uma versão fixa do Trivy, com cache e verificação SHA-256. |
+| **Trivy Installer** (`TrivyInstaller@0`) | Instala a versão estável mais recente ou uma versão fixa do Trivy, com revalidação SHA-256 do executável em cache. |
 | **Trivy Scan** (`TrivyScan@0`) | Executa análises de imagens, diretórios, repositórios Git, IaC, rootfs, SBOM e Kubernetes. |
 
 ## 1. Instalar o Trivy
@@ -85,35 +85,36 @@ steps:
 
 **Kubernetes:** use `command: 'k8s'` e um contexto de kubeconfig válido ou `cluster` como target. Configure previamente a autenticação e as permissões do agente.
 
-## 4. Referência de todos os parâmetros da task Trivy Scan
+## 4. Parâmetros principais da task Trivy Scan
 
 | Parâmetro | Padrão | Descrição |
 | --- | --- | --- |
-| `command` | `image` | `image`, `fs`, `repo`, `config`, `rootfs`, `sbom`, `k8s`. |
-| `target` | obrigatório | Caminho, imagem com tag/digest, URL Git ou contexto Kubernetes. |
+| `command` | `image` | Qualquer subcomando nativo, inclusive subcomandos compostos. |
+| `target` | depende do comando | Caminho, imagem com tag/digest, URL Git ou contexto Kubernetes. |
 | `workingDirectory` | `$(System.DefaultWorkingDirectory)` | Diretório de trabalho. |
 | `scanners` | padrão do Trivy | Ex.: `vuln,secret`, `misconfig`; varia conforme o comando. |
-| `severity` | `HIGH,CRITICAL` | Ex.: `UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL`. |
-| `format` | `table` | `table`, `json`, `sarif`, `cyclonedx`, `spdx-json`, `template`. |
+| `severity` | padrão do Trivy (todas) | Ex.: `UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL`. |
+| `format` | padrão do Trivy | Qualquer formato aceito pelo subcomando. |
 | `output` | console | Caminho do arquivo de saída. |
 | `exitCode` | `0` | `0`: só informa; `1`: falha quando encontrar achados. |
 | `ignoreUnfixed` | `false` | Ignora vulnerabilidades sem correção disponível. |
 | `cacheDir` | vazio | Diretório de cache do banco de vulnerabilidades. |
-| `ignoreFile` | vazio | Arquivo `.trivyignore` ou equivalente. |
+| `ignorefile` | vazio | Arquivo `.trivyignore` ou equivalente. |
 | `timeout` | vazio | Timeout, como `30m` ou `1h`. |
 | `dbRepository` | vazio | Repositório alternativo para o banco de vulnerabilidades. |
 | `skipDbUpdate` | `false` | Não atualiza o banco; exige cache preparado. |
 | `offlineScan` | `false` | Evita parte das consultas externas; exige dados locais. |
 | `insecure` | `false` | Desativa validações TLS quando aplicável (**não recomendado**). |
-| `additionalArguments` | vazio | Flags extras da CLI; use aspas para argumentos com espaços. |
+| `options` | vazio | Objeto JSON de flags adicionais. |
+| `arguments` | vazio | Array JSON de argumentos posicionais. |
 
-**Observação:** a disponibilidade de cada flag depende do subcomando e da versão do Trivy. Em `format: template`, o template deve ser informado por argumentos adicionais.
+**Observação:** a disponibilidade de cada flag depende do subcomando e da versão do Trivy. Em `format: template`, use a propriedade `template`. Todas as 131 propriedades nativas estão documentadas no README. Vazio preserva os defaults nativos; true/false explícitos são encaminhados.
 
 ## 5. Autenticação, segredos e relatórios
 
 - **ACR privado:** autentique com `Docker@2` e uma service connection ou com `AzureCLI@2` + `az acr login`. Verifique permissões de leitura da imagem.
 - **Senhas/tokens:** use variáveis secretas do Azure DevOps. Não inclua credenciais em texto puro nos argumentos ou nos arquivos YAML. Quando necessário, mapeie os segredos explicitamente para o ambiente da task.
-- **Secure Files:** para um `trivy.yaml` sensível, use `DownloadSecureFile@1` e passe `--config "$(trivyConfig.secureFilePath)"` em `additionalArguments`.
+- **Secure Files:** para um `trivy.yaml` sensível, use `DownloadSecureFile@1` e use a propriedade `config` com `$(trivyConfig.secureFilePath)`.
 - **Relatórios:** `json` para automações, `sarif` para ferramentas de segurança, `table` para logs e `cyclonedx`/`spdx-json` para SBOM. Publique resultados com `PublishPipelineArtifact@1` e `condition: always()`.
 
 ## 6. Requisitos

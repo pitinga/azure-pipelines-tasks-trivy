@@ -47,11 +47,12 @@ test('additional arguments tokenization preserves paths and quotes', () => {
   assert.throws(() => parseArguments('--config "foo'));
 });
 test('command build does not invoke a shell or interpolate target', () => {
-  const vals = {command:'image',target:'registry/app:v1; echo SECRET',severity:'CRITICAL',format:'json',exitCode:'1', output:'report.json',additionalArguments:'--image-src docker'};
+  const vals = {command:'image',target:'registry/app:v1; echo SECRET',severity:'CRITICAL',format:'json',exitCode:'1', output:'report.json',imageSrc:'docker'};
   const read = (name, fallback = '') => vals[name] ?? fallback;
   const r = buildArgs(read, () => false);
-  assert.deepEqual(r.args.slice(-3), ['docker','--','registry/app:v1; echo SECRET']);
-  assert.deepEqual(r.args.slice(0, 3), ['image','--severity','CRITICAL']);
+  assert.deepEqual(r.args.slice(-2), ['--','registry/app:v1; echo SECRET']);
+  assert.ok(r.args.includes('--image-src=docker'));
+  assert.equal(r.args[0], 'image');
 });
 test('flags / exitCode validation and escapes', () => {
   assert.equal(escapeVso('abc;]'), 'abc%3B%5D');
@@ -67,13 +68,13 @@ test('GitHub Actions exclusivamente Node 24', () => {
   assert.match(workflow,/node-version: '24'/);
   assert.ok(Number(process.versions.node.split('.')[0]) >= 24, 'runtime Node >=24');
   assert.equal(require('../package.json').engines.node, '>=24');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'vss-extension.json'))).version,'0.1.5');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'vss-extension.json'))).version,'0.1.6');
 });
 
 
 test('MIT license explicitly packaged and verified without changing task handlers',()=>{
  const manifest=require('../vss-extension.json');
- assert.equal(manifest.version,'0.1.5');
+ assert.equal(manifest.version,'0.1.6');
  assert.equal(require('../package.json').version,manifest.version);
  assert.equal(manifest.content.license.path,'LICENSE');
  assert.ok(manifest.files.some(f=>f.path==='LICENSE'&&f.addressable===true));
@@ -101,7 +102,7 @@ test('Marketplace public identity and product title',()=>{
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.id,'azure-pipelines-tasks-trivy');
  assert.equal(manifest.name,'Trivy - Installer & Scanner');
- assert.equal(manifest.version,'0.1.5');
+ assert.equal(manifest.version,'0.1.6');
  assert.equal(manifest.public,true);
 });
 
@@ -120,4 +121,33 @@ test('CI-approved GitHub Release is independent of Marketplace and never mutates
  assert.doesNotMatch(marketplace,/gh release (create|upload|edit)/);
  assert.doesNotMatch(marketplace,/^\s+push:/m);
  assert.match(marketplace,/workflow_dispatch:/);
+});
+
+test('all contract flags are declared and map to native names; omitted flags remain absent',()=>{
+ const {contract,buildArgs}=require('../TrivyScan/index');
+ const manifest=require('../TrivyScan/task.json');
+ for(const {name,flag,type} of contract.flags){
+  assert.ok(manifest.inputs.some(x=>x.name===name));
+  const value=type==='bool'?'false':type==='int'?'0':'example';
+  const plan=buildArgs((n,d='')=>n===name?value:d);
+  assert.ok(plan.args.includes('--'+flag+'='+value),name);
+ }
+ assert.deepEqual(buildArgs((n,d='')=>d).args,['image']);
+});
+test('generic command, lists, explicit false and positional args',()=>{
+ const input={command:'vex repo download',arguments:'["repo name"]',skipDirs:'["a b","c"]',options:'{"debug":false,"futureFlag":0}'};
+ const args=buildArgs((n,d='')=>input[n]??d).args;
+ assert.deepEqual(args,['vex','repo','download','--skip-dirs=a b','--skip-dirs=c','--debug=false','--future-flag=0','--','repo name']);
+});
+test('cache hash and hard-link report protection',async()=>{
+ const os=require('node:os'),crypto=require('node:crypto'),{verifiedCache}=require('../lib/installer'),{prepareReport}=require('../TrivyScan/index');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'trivy-hardening-'));
+ try{
+  const bin=path.join(dir,'trivy'),mark=path.join(dir,'.verified');
+  fs.writeFileSync(bin,'original');fs.writeFileSync(mark,crypto.createHash('sha256').update('original').digest('hex'));
+  assert.equal(await verifiedCache(bin,mark),true);fs.writeFileSync(bin,'changed');assert.equal(await verifiedCache(bin,mark),false);
+  fs.linkSync(bin,path.join(dir,'report'));
+  const p=buildArgs((n,d='')=>({command:'rootfs',target:'trivy',output:'report'}[n]??d));
+  assert.throws(()=>prepareReport(p,dir),/overwrite/);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

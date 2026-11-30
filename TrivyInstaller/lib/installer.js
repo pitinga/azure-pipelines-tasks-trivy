@@ -5,6 +5,8 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
+const { Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const { spawn } = require('node:child_process');
 const { execute } = require('./cli');
 
@@ -70,22 +72,15 @@ async function request(url, destination, maxBytes, redirects = 0) {
     }
     return Buffer.concat(chunks);
   }
-  const output = fs.createWriteStream(destination, { flags: 'wx' });
-  try {
-    for await (const chunk of res) {
+  const limiter = new Transform({
+    transform(chunk, encoding, callback) {
       size += chunk.length;
-      if (size > maxBytes) throw new Error('Download maior que o limite de segurança.');
-      if (!output.write(chunk)) await new Promise((resolve, reject) => {
-        output.once('drain', resolve);
-        output.once('error', reject);
-      });
+      if (size > maxBytes) return callback(new Error('Download maior que o limite de segurança.'));
+      callback(null, chunk);
     }
-    await new Promise((resolve, reject) => output.end(err => err ? reject(err) : resolve()));
-    return destination;
-  } catch (error) {
-    output.destroy();
-    throw error;
-  }
+  });
+  await pipeline(res, limiter, fs.createWriteStream(destination, { flags: 'wx' }));
+  return destination;
 }
 async function getText(url, size = 5 * 1024 * 1024) { return (await request(url, null, size)).toString('utf8'); }
 function parseChecksum(content, filename) {
@@ -117,6 +112,13 @@ async function extract(archive, dest) {
   if (process.platform !== 'win32') await fsp.chmod(extracted, 0o755);
   return extracted;
 }
+async function verifiedCache(binary,marker) {
+  try {
+    if (!(await fsp.lstat(binary)).isFile() || !(await fsp.lstat(marker)).isFile()) return false;
+    const expected=(await fsp.readFile(marker,'utf8')).trim();
+    return /^[a-f0-9]{64}$/.test(expected) && await sha256(binary)===expected;
+  } catch (error) { if(error.code==='ENOENT')return false;throw error; }
+}
 async function install(version, cacheRoot) {
   const release = JSON.parse(await getText(`${RELEASES}/${releaseName(version)}`));
   if (!/^v\d+\.\d+\.\d+$/.test(release.tag_name || '') || release.prerelease || release.draft) {
@@ -131,7 +133,7 @@ async function install(version, cacheRoot) {
   const binary = process.platform === 'win32' ? 'trivy.exe' : 'trivy';
   const targetDir = path.join(cacheRoot, 'trivy', actual, `${process.platform}-${process.arch}`);
   const targetBin = path.join(targetDir, binary);
-  if (fs.existsSync(targetBin) && fs.existsSync(path.join(targetDir, '.verified'))) {
+  if (await verifiedCache(targetBin, path.join(targetDir, '.verified'))) {
     console.log(`Reutilizando Trivy ${actual} do cache do agente.`);
     return { version: actual, binary: targetBin, cached: true };
   }
@@ -147,8 +149,9 @@ async function install(version, cacheRoot) {
     if (actualHash !== expected) throw new Error(`SHA-256 inválido para ${filename}. Download rejeitado.`);
     console.log('Integridade SHA-256 verificada.');
     const staged = path.join(temp, 'staged');
-    await extract(archive, staged);
-    await fsp.writeFile(path.join(staged, '.verified'), `${actualHash}  ${filename}\n`);
+    const stagedBin=await extract(archive, staged);
+    if(!(await fsp.lstat(stagedBin)).isFile())throw Error('Invalid extracted executable');
+    await fsp.writeFile(path.join(staged, '.verified'), (await sha256(stagedBin))+'\n');
     if (fs.existsSync(targetDir)) await fsp.rm(targetDir, { recursive: true, force: true });
     try {
       await fsp.rename(staged, targetDir);
@@ -160,4 +163,4 @@ async function install(version, cacheRoot) {
     return { version: actual, binary: targetBin, cached: false };
   } finally { await fsp.rm(temp, { recursive: true, force: true }); }
 }
-module.exports = { releaseName, platformAsset, parseChecksum, install, getText };
+module.exports = { releaseName, platformAsset, parseChecksum, install, getText, verifiedCache };

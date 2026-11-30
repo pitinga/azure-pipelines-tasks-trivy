@@ -9,7 +9,7 @@
   "version": {
     "Major": 0,
     "Minor": 1,
-    "Patch": 1
+    "Patch": 2
   },
   "execution": {
     "Node24": {
@@ -31,27 +31,18 @@
   "inputs": [
     {
       "name": "command",
-      "type": "pickList",
+      "type": "string",
       "label": "Tipo de scan",
-      "required": true,
-      "helpMarkDown": "`image` imagem de contêiner; `fs` diretório; `repo` repositório Git; `config` IaC; `rootfs` filesystem raiz; `sbom` arquivo SBOM; `k8s` cluster/contexto.",
-      "defaultValue": "image",
-      "options": {
-        "image": "Imagem de contêiner",
-        "fs": "Diretório / arquivo",
-        "repo": "Repositório Git",
-        "config": "Infraestrutura como código",
-        "rootfs": "Root filesystem",
-        "sbom": "SBOM",
-        "k8s": "Kubernetes"
-      }
+      "required": false,
+      "helpMarkDown": "Subcomando nativo; padrão image. Use [] para comando raiz.",
+      "defaultValue": "image"
     },
     {
       "name": "target",
       "type": "string",
       "label": "Alvo do scan",
-      "required": true,
-      "helpMarkDown": "Exemplo de imagem: `meuacr.azurecr.io/app:$(Build.BuildId)`; pasta: `$(Build.SourcesDirectory)`; repositório: URL Git. Para `k8s`, informe `cluster` ou um contexto de kubeconfig.",
+      "required": false,
+      "helpMarkDown": "Alvo posicional, quando exigido pela CLI.",
       "defaultValue": ""
     },
     {
@@ -63,132 +54,1201 @@
       "defaultValue": "$(System.DefaultWorkingDirectory)"
     },
     {
-      "name": "scanners",
+      "name": "all",
       "type": "string",
-      "label": "Scanners",
+      "label": "--all",
       "required": false,
-      "helpMarkDown": "Lista separada por vírgula, conforme os scanners aceitos pelo subcomando (ex.: `vuln,secret`, `misconfig`, `license`). Vazio usa o padrão do Trivy.",
-      "defaultValue": ""
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
     },
     {
-      "name": "severity",
+      "name": "ansibleExtraVars",
       "type": "string",
-      "label": "Severidades",
+      "label": "--ansible-extra-vars",
       "required": false,
-      "helpMarkDown": "Ex.: `HIGH,CRITICAL` ou `LOW,MEDIUM,HIGH,CRITICAL,UNKNOWN`. Vazio usa padrão do Trivy.",
-      "defaultValue": "HIGH,CRITICAL"
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
     },
     {
-      "name": "format",
-      "type": "pickList",
-      "label": "Formato do relatório",
-      "required": true,
-      "helpMarkDown": "`table` no console, `json`, `sarif`, `cyclonedx`, `spdx-json` ou `template` (este requer template via argumentos extras).",
-      "defaultValue": "table",
-      "options": {
-        "table": "table",
-        "json": "json",
-        "sarif": "sarif",
-        "cyclonedx": "cyclonedx",
-        "spdx-json": "spdx-json",
-        "template": "template"
-      }
-    },
-    {
-      "name": "output",
+      "name": "ansibleInventory",
       "type": "string",
-      "label": "Arquivo de saída",
+      "label": "--ansible-inventory",
       "required": false,
-      "helpMarkDown": "Ex.: `$(Build.ArtifactStagingDirectory)/trivy.json`. Vazio imprime no console. Diretórios de saída são criados automaticamente.",
-      "defaultValue": ""
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
     },
     {
-      "name": "exitCode",
+      "name": "ansiblePlaybook",
       "type": "string",
-      "label": "Código de saída quando vulnerabilidades são encontradas",
-      "required": true,
-      "helpMarkDown": "`0` apenas relata; `1` faz a task falhar quando o Trivy encontra achados conforme os critérios. Também aceita 2–125.",
-      "defaultValue": "0"
+      "label": "--ansible-playbook",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
     },
     {
-      "name": "ignoreUnfixed",
-      "type": "boolean",
-      "label": "Ignorar vulnerabilidades sem correção disponível",
+      "name": "awsRegion",
+      "type": "string",
+      "label": "--aws-region",
       "required": false,
-      "helpMarkDown": "Equivale a `--ignore-unfixed`.",
-      "defaultValue": "false"
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "branch",
+      "type": "string",
+      "label": "--branch",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "burst",
+      "type": "string",
+      "label": "--burst",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "cacert",
+      "type": "string",
+      "label": "--cacert",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "cacheBackend",
+      "type": "string",
+      "label": "--cache-backend",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
     },
     {
       "name": "cacheDir",
       "type": "string",
-      "label": "Pasta de cache do banco Trivy",
+      "label": "--cache-dir",
       "required": false,
-      "helpMarkDown": "Para reaproveitar banco de vulnerabilidades em agentes self-hosted.",
       "defaultValue": "",
-      "groupName": "advanced"
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
     },
     {
-      "name": "ignoreFile",
+      "name": "cacheTtl",
       "type": "string",
-      "label": "Arquivo de exceções",
+      "label": "--cache-ttl",
       "required": false,
-      "helpMarkDown": "Caminho para `.trivyignore` ou arquivo de regras de exclusão.",
       "defaultValue": "",
-      "groupName": "advanced"
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
     },
     {
-      "name": "timeout",
+      "name": "cfParams",
       "type": "string",
-      "label": "Timeout",
+      "label": "--cf-params",
       "required": false,
-      "helpMarkDown": "Duração aceita pelo Trivy, ex.: `10m`, `30m`, `1h`.",
       "defaultValue": "",
-      "groupName": "advanced"
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "checkNamespaces",
+      "type": "string",
+      "label": "--check-namespaces",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "checksBundle",
+      "type": "string",
+      "label": "--checks-bundle",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "checksBundleRepository",
+      "type": "string",
+      "label": "--checks-bundle-repository",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "commit",
+      "type": "string",
+      "label": "--commit",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "compliance",
+      "type": "string",
+      "label": "--compliance",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "config",
+      "type": "string",
+      "label": "--config",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "configCheck",
+      "type": "string",
+      "label": "--config-check",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "configData",
+      "type": "string",
+      "label": "--config-data",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "configFileSchemas",
+      "type": "string",
+      "label": "--config-file-schemas",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "customHeaders",
+      "type": "string",
+      "label": "--custom-headers",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
     },
     {
       "name": "dbRepository",
       "type": "string",
-      "label": "Repositório do banco de vulnerabilidades",
+      "label": "--db-repository",
       "required": false,
-      "helpMarkDown": "Ex.: `mirror.gcr.io/aquasec/trivy-db:2`. Vazio usa padrão.",
       "defaultValue": "",
-      "groupName": "advanced"
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
     },
     {
-      "name": "skipDbUpdate",
-      "type": "boolean",
-      "label": "Não atualizar banco de vulnerabilidades",
+      "name": "debug",
+      "type": "string",
+      "label": "--debug",
       "required": false,
-      "helpMarkDown": "Somente habilite se o banco já estiver presente no cache.",
-      "defaultValue": "false",
-      "groupName": "advanced"
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
     },
     {
-      "name": "offlineScan",
-      "type": "boolean",
-      "label": "Scan offline",
+      "name": "dependencyTree",
+      "type": "string",
+      "label": "--dependency-tree",
       "required": false,
-      "helpMarkDown": "Limita buscas que precisam de acesso externo; requer cache/bancos preparados.",
-      "defaultValue": "false",
-      "groupName": "advanced"
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "detectionPriority",
+      "type": "string",
+      "label": "--detection-priority",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "disableNodeCollector",
+      "type": "string",
+      "label": "--disable-node-collector",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "disableTelemetry",
+      "type": "string",
+      "label": "--disable-telemetry",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "distro",
+      "type": "string",
+      "label": "--distro",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "dockerHost",
+      "type": "string",
+      "label": "--docker-host",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "downloadDbOnly",
+      "type": "string",
+      "label": "--download-db-only",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "downloadJavaDbOnly",
+      "type": "string",
+      "label": "--download-java-db-only",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "enableModules",
+      "type": "string",
+      "label": "--enable-modules",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "excludeKinds",
+      "type": "string",
+      "label": "--exclude-kinds",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "excludeNamespaces",
+      "type": "string",
+      "label": "--exclude-namespaces",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "excludeNodes",
+      "type": "string",
+      "label": "--exclude-nodes",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "excludeOwned",
+      "type": "string",
+      "label": "--exclude-owned",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "exitCode",
+      "type": "string",
+      "label": "--exit-code",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "exitOnEol",
+      "type": "string",
+      "label": "--exit-on-eol",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "filePatterns",
+      "type": "string",
+      "label": "--file-patterns",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "format",
+      "type": "string",
+      "label": "--format",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "generateDefaultConfig",
+      "type": "string",
+      "label": "--generate-default-config",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "helmApiVersions",
+      "type": "string",
+      "label": "--helm-api-versions",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "helmKubeVersion",
+      "type": "string",
+      "label": "--helm-kube-version",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "helmSet",
+      "type": "string",
+      "label": "--helm-set",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "helmSetFile",
+      "type": "string",
+      "label": "--helm-set-file",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "helmSetString",
+      "type": "string",
+      "label": "--helm-set-string",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "helmValues",
+      "type": "string",
+      "label": "--helm-values",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "help",
+      "type": "string",
+      "label": "--help",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "ignorePolicy",
+      "type": "string",
+      "label": "--ignore-policy",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "ignoreStatus",
+      "type": "string",
+      "label": "--ignore-status",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "ignoreUnfixed",
+      "type": "string",
+      "label": "--ignore-unfixed",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "ignoredLicenses",
+      "type": "string",
+      "label": "--ignored-licenses",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "ignorefile",
+      "type": "string",
+      "label": "--ignorefile",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "imageConfigScanners",
+      "type": "string",
+      "label": "--image-config-scanners",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "imageSrc",
+      "type": "string",
+      "label": "--image-src",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "includeDeprecatedChecks",
+      "type": "string",
+      "label": "--include-deprecated-checks",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "includeDevDeps",
+      "type": "string",
+      "label": "--include-dev-deps",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "includeKinds",
+      "type": "string",
+      "label": "--include-kinds",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "includeNamespaces",
+      "type": "string",
+      "label": "--include-namespaces",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "includeNonFailures",
+      "type": "string",
+      "label": "--include-non-failures",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "input",
+      "type": "string",
+      "label": "--input",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
     },
     {
       "name": "insecure",
-      "type": "boolean",
-      "label": "Permitir TLS não confiável nos alvos",
+      "type": "string",
+      "label": "--insecure",
       "required": false,
-      "helpMarkDown": "Não recomendado; use apenas em ambientes controlados.",
-      "defaultValue": "false",
-      "groupName": "advanced"
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
     },
     {
-      "name": "additionalArguments",
+      "name": "javaDb",
       "type": "string",
-      "label": "Argumentos adicionais",
+      "label": "--java-db",
       "required": false,
-      "helpMarkDown": "Ex.: `--image-src docker` ou `--config \"$(trivySecureFile.secureFilePath)\"`. Aspas duplas/simples preservam espaços. Não coloque senhas aqui; use variáveis de ambiente secretas como `TRIVY_PASSWORD`.",
       "defaultValue": "",
-      "groupName": "advanced"
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "javaDbRepository",
+      "type": "string",
+      "label": "--java-db-repository",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "k8sVersion",
+      "type": "string",
+      "label": "--k8s-version",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "kubeconfig",
+      "type": "string",
+      "label": "--kubeconfig",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "licenseConfidenceLevel",
+      "type": "string",
+      "label": "--license-confidence-level",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "licenseFull",
+      "type": "string",
+      "label": "--license-full",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "listAllPkgs",
+      "type": "string",
+      "label": "--list-all-pkgs",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "listen",
+      "type": "string",
+      "label": "--listen",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "maxImageSize",
+      "type": "string",
+      "label": "--max-image-size",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "misconfigScanners",
+      "type": "string",
+      "label": "--misconfig-scanners",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "moduleDir",
+      "type": "string",
+      "label": "--module-dir",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "noProgress",
+      "type": "string",
+      "label": "--no-progress",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "nodeCollectorImageref",
+      "type": "string",
+      "label": "--node-collector-imageref",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "nodeCollectorNamespace",
+      "type": "string",
+      "label": "--node-collector-namespace",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "offlineScan",
+      "type": "string",
+      "label": "--offline-scan",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "output",
+      "type": "string",
+      "label": "--output",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "outputPluginArg",
+      "type": "string",
+      "label": "--output-plugin-arg",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "parallel",
+      "type": "string",
+      "label": "--parallel",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "password",
+      "type": "string",
+      "label": "--password",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "passwordStdin",
+      "type": "string",
+      "label": "--password-stdin",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "pkgRelationships",
+      "type": "string",
+      "label": "--pkg-relationships",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "pkgTypes",
+      "type": "string",
+      "label": "--pkg-types",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "platform",
+      "type": "string",
+      "label": "--platform",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "podmanHost",
+      "type": "string",
+      "label": "--podman-host",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "qps",
+      "type": "string",
+      "label": "--qps",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "quiet",
+      "type": "string",
+      "label": "--quiet",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "rawConfigScanners",
+      "type": "string",
+      "label": "--raw-config-scanners",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "redisCa",
+      "type": "string",
+      "label": "--redis-ca",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "redisCert",
+      "type": "string",
+      "label": "--redis-cert",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "redisKey",
+      "type": "string",
+      "label": "--redis-key",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "redisTls",
+      "type": "string",
+      "label": "--redis-tls",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "registryToken",
+      "type": "string",
+      "label": "--registry-token",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "regoErrorLimit",
+      "type": "string",
+      "label": "--rego-error-limit",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "rekorUrl",
+      "type": "string",
+      "label": "--rekor-url",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "removedPkgs",
+      "type": "string",
+      "label": "--removed-pkgs",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "renderCause",
+      "type": "string",
+      "label": "--render-cause",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "report",
+      "type": "string",
+      "label": "--report",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "sbomSources",
+      "type": "string",
+      "label": "--sbom-sources",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "scanCache",
+      "type": "string",
+      "label": "--scan-cache",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "scanners",
+      "type": "string",
+      "label": "--scanners",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "secretConfig",
+      "type": "string",
+      "label": "--secret-config",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "server",
+      "type": "string",
+      "label": "--server",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "severity",
+      "type": "string",
+      "label": "--severity",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "showSuppressed",
+      "type": "string",
+      "label": "--show-suppressed",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "skipCheckUpdate",
+      "type": "string",
+      "label": "--skip-check-update",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "skipDbUpdate",
+      "type": "string",
+      "label": "--skip-db-update",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "skipDirs",
+      "type": "string",
+      "label": "--skip-dirs",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "skipFiles",
+      "type": "string",
+      "label": "--skip-files",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "skipImages",
+      "type": "string",
+      "label": "--skip-images",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "skipJavaDbUpdate",
+      "type": "string",
+      "label": "--skip-java-db-update",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "skipVersionCheck",
+      "type": "string",
+      "label": "--skip-version-check",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "skipVexRepoUpdate",
+      "type": "string",
+      "label": "--skip-vex-repo-update",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "tableMode",
+      "type": "string",
+      "label": "--table-mode",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "tag",
+      "type": "string",
+      "label": "--tag",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "template",
+      "type": "string",
+      "label": "--template",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "tfExcludeDownloadedModules",
+      "type": "string",
+      "label": "--tf-exclude-downloaded-modules",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "tfVars",
+      "type": "string",
+      "label": "--tf-vars",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "timeout",
+      "type": "string",
+      "label": "--timeout",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "token",
+      "type": "string",
+      "label": "--token",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "tokenHeader",
+      "type": "string",
+      "label": "--token-header",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo; vazio omite a flag. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "tolerations",
+      "type": "string",
+      "label": "--tolerations",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "traceRego",
+      "type": "string",
+      "label": "--trace-rego",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "username",
+      "type": "string",
+      "label": "--username",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "version",
+      "type": "string",
+      "label": "--version",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "vex",
+      "type": "string",
+      "label": "--vex",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "vexRepo",
+      "type": "string",
+      "label": "--vex-repo",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "vulnDb",
+      "type": "string",
+      "label": "--vuln-db",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "true/false; vazio preserva configuração nativa."
+    },
+    {
+      "name": "vulnSeveritySource",
+      "type": "string",
+      "label": "--vuln-severity-source",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Valor nativo, CSV ou array JSON. Use variáveis de ambiente para segredos."
+    },
+    {
+      "name": "options",
+      "type": "multiLine",
+      "label": "options",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Objeto JSON com flags adicionais (camelCase ou kebab-case)."
+    },
+    {
+      "name": "arguments",
+      "type": "multiLine",
+      "label": "arguments",
+      "required": false,
+      "defaultValue": "",
+      "groupName": "advanced",
+      "helpMarkDown": "Array JSON de argumentos posicionais adicionais."
     }
   ]
 }

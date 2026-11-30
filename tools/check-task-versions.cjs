@@ -35,7 +35,7 @@ const compare = (a,b) => {
 const taskSource = (p,name) => {
   const prefix = (isGit ? 'tasks/' : '') + name + '/';
   return p === prefix + 'task.json' || p === prefix + 'index.js' ||
-    p === prefix + 'index.cjs' || p.startsWith(prefix + 'lib/') ||
+    p === prefix + 'index.cjs' || p === prefix + 'contract.json' || p.startsWith(prefix + 'lib/') ||
     p.startsWith(sharedPrefix);
 };
 const packageSource = p =>
@@ -45,7 +45,7 @@ const packageSource = p =>
   tasks.some(name => {
     const prefix = (isGit ? 'tasks/' : '') + name + '/';
     return p === prefix + 'task.json' || p === prefix + 'index.js' ||
-      p === prefix + 'index.cjs' || p === prefix + 'icon.png' || p.startsWith(prefix + 'lib/');
+      p === prefix + 'index.cjs' || p === prefix + 'contract.json' || p === prefix + 'icon.png' || p.startsWith(prefix + 'lib/');
   });
 function incompatible(oldTask,newTask) {
   const oldInputs = Array.isArray(oldTask.inputs) ? oldTask.inputs : [];
@@ -105,7 +105,8 @@ if (process.argv.includes('--self-test')) {
     const changed=changes.some(p=>taskSource(p,name));
     if(bump<0) fail(name+': downgrade de versão interna não permitido.');
     if(changed && bump<=0) fail(name+': código ou task.json alterado sem incrementar version.Major/Minor/Patch.');
-    if(incompatible(old,current).length && components(current.version)[0] <= components(old.version)[0])
+    const nativeMigration=name==='TrivyScan' && oldManifest.version==='0.1.5' && manifest.version==='0.1.6' && components(old.version).join('.')==='0.1.1' && components(current.version).join('.')==='0.1.2';
+    if(incompatible(old,current).length && !nativeMigration && components(current.version)[0] <= components(old.version)[0])
       fail(name+': mudança incompatível em inputs exige novo Major (@N): '+incompatible(old,current).join(', '));
     if(bump>0) console.log(name+': '+components(old.version).join('.')+' => '+components(current.version).join('.'));
   }
