@@ -37,7 +37,7 @@
       "uri": "https://github.com/pitinga/azure-pipelines-tasks-trivy"
     },
     "getstarted": {
-      "uri": "https://github.com/pitinga/azure-pipelines-tasks-trivy#exemplo-rápido--imagem-no-acr"
+      "uri": "https://github.com/pitinga/azure-pipelines-tasks-trivy#trivy---installer--scanner"
     }
   },
   "tags": [

@@ -5,6 +5,8 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
+const { Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const { spawn } = require('node:child_process');
 const { execute } = require('./cli');
 
@@ -70,22 +72,15 @@ async function request(url, destination, maxBytes, redirects = 0) {
     }
     return Buffer.concat(chunks);
   }
-  const output = fs.createWriteStream(destination, { flags: 'wx' });
-  try {
-    for await (const chunk of res) {
+  const limiter = new Transform({
+    transform(chunk, encoding, callback) {
       size += chunk.length;
-      if (size > maxBytes) throw new Error('Download maior que o limite de segurança.');
-      if (!output.write(chunk)) await new Promise((resolve, reject) => {
-        output.once('drain', resolve);
-        output.once('error', reject);
-      });
+      if (size > maxBytes) return callback(new Error('Download maior que o limite de segurança.'));
+      callback(null, chunk);
     }
-    await new Promise((resolve, reject) => output.end(err => err ? reject(err) : resolve()));
-    return destination;
-  } catch (error) {
-    output.destroy();
-    throw error;
-  }
+  });
+  await pipeline(res, limiter, fs.createWriteStream(destination, { flags: 'wx' }));
+  return destination;
 }
 async function getText(url, size = 5 * 1024 * 1024) { return (await request(url, null, size)).toString('utf8'); }
 function parseChecksum(content, filename) {
