@@ -24,6 +24,8 @@ jobs:
           node tools/check-task-versions.cjs
       - name: Validate tasks
         run: npm run check
+      - name: Verify real Trivy CLI contract
+        run: node tools/check-trivy-contract.js
       - name: Install packaging CLI
         run: npm install --no-save tfx-cli@0.24.2
       - name: Create VSIX
