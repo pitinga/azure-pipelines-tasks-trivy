@@ -161,3 +161,9 @@ CI runs Node 24 tests, real concurrent Trivy 0.76.2 installation, 131-flag contr
 | vexRepo | --vex-repo | bool |
 | vulnDb | --vuln-db | bool |
 | vulnSeveritySource | --vuln-severity-source | strings |
+
+## Marketplace Trusted Publishing
+
+The manual `publish-public.yml` workflow defaults to `oidc-probe`: download and verify the existing GitHub Release VSIX and test OIDC authentication without publishing. Configure the Marketplace policy for `pitinga/azure-pipelines-tasks-trivy`, `publish-public.yml`, and GitHub environment `marketplace-production` restricted to `main`. Explicit `publish-oidc` submits the verified existing VSIX using a temporary credential, refuses a duplicate Marketplace version, and checks its digest, successful CI provenance and task identity. `publish-pat` remains a temporary explicit fallback until real OIDC publication is validated. No automatic Marketplace publication. GitHub Releases remain independent.
+
+TFX dependencies are isolated under `.github/tools/tfx` and installed using `npm ci`; `npm audit --audit-level=low` gates packaging and publication. TFX 0.24.2 is retained; glob 13.0.7 and minimatch 11.0.1 overrides address GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249. Node24 only. The tooling is not included in the VSIX. No force audit fixes or downgrade.
