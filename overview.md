@@ -126,3 +126,7 @@ steps:
 **[Documentação completa, código-fonte e exemplos YAML](https://github.com/pitinga/azure-pipelines-tasks-trivy)** · **[Suporte e problemas](https://github.com/pitinga/azure-pipelines-tasks-trivy/issues)**
 
 *Extensão de comunidade. O Trivy é um projeto da Aqua Security; esta extensão não é oficial da Aqua Security.*
+
+## Instalação concorrente e CI (0.1.7)
+
+O instalador usa lock exclusivo por versão, sistema operacional e arquitetura; aguarda até 15 minutos e revalida o cache após obter o lock. Em término abrupto, verifique `owner.json` e remova o diretório `.install-lock` somente se não houver instalação ativa. O CI valida Linux, Windows e macOS antes de empacotar o VSIX.

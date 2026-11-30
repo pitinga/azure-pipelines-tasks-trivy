@@ -18,6 +18,14 @@ Node.js 24, minimum agent 4.265.1. The canonical CLI contract is based on the of
 
 For source scans set command: fs and target: $(Build.SourcesDirectory). For database downloads set downloadDbOnly: true and omit target. For root options use command: '[]'. Legacy ignoreFile and additionalArguments were intentionally removed in 0.1.6; use ignorefile and options/arguments. Task Major @0 and GUIDs remain unchanged. GitHub Release and Marketplace publication are separate.
 
+## Concurrent installation and CI (0.1.7)
+
+The installer uses an exclusive filesystem lock per resolved Trivy version, operating system and architecture. Agents that share the same local tools cache serialize installation, recheck SHA-256 inside the lock and reuse the completed installation. Temporary installation files are staged on the cache filesystem and published by rename. Scans are not serialized. No new dependency is required.
+
+The wait limit is 15 minutes. Normal completion and handled errors release the lock. After abrupt process termination, the `.install-lock` directory may remain; inspect its `owner.json` (PID, hostname, start time) and remove it only after confirming no installer owns it. Locks are never forcibly stolen based on age or PID. Network filesystems must provide atomic directory creation and rename; they are not specifically certified.
+
+CI runs Node 24 tests, real concurrent Trivy 0.76.2 installation, 131-flag contract verification and a real scan handler invocation on Linux, Windows and macOS. VSIX packaging and release run only after every platform passes.
+
 ## Native inputs
 
 | Property | Flag | Type |

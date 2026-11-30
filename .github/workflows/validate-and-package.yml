@@ -4,8 +4,14 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
-  package:
-    runs-on: ubuntu-latest
+  test:
+    name: Node 24 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -17,6 +23,7 @@ jobs:
       - name: Verify Node 24 runtime
         run: node -e "if (process.versions.node.split('.')[0] !== '24') process.exit(1); console.log('Node ' + process.version)"
       - name: Validate task and extension version governance
+        shell: bash
         env:
           VERSION_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           EVENT_NAME: ${{ github.event_name }}
@@ -33,8 +40,20 @@ jobs:
           node tools/check-task-versions.cjs
       - name: Validate tasks
         run: npm run check
-      - name: Verify real Trivy CLI contract
+      - name: Verify real Trivy CLI contract and concurrent installation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: node tools/check-trivy-contract.js
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Install packaging CLI
         run: npm install --no-save tfx-cli@0.24.2
       - name: Create VSIX
