@@ -68,13 +68,13 @@ test('GitHub Actions exclusivamente Node 24', () => {
   assert.match(workflow,/node-version: '24'/);
   assert.ok(Number(process.versions.node.split('.')[0]) >= 24, 'runtime Node >=24');
   assert.equal(require('../package.json').engines.node, '>=24');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'vss-extension.json'))).version,'0.1.7');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'vss-extension.json'))).version,'0.1.8');
 });
 
 
 test('MIT license explicitly packaged and verified without changing task handlers',()=>{
  const manifest=require('../vss-extension.json');
- assert.equal(manifest.version,'0.1.7');
+ assert.equal(manifest.version,'0.1.8');
  assert.equal(require('../package.json').version,manifest.version);
  assert.equal(manifest.content.license.path,'LICENSE');
  assert.ok(manifest.files.some(f=>f.path==='LICENSE'&&f.addressable===true));
@@ -102,7 +102,7 @@ test('Marketplace public identity and product title',()=>{
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.id,'azure-pipelines-tasks-trivy');
  assert.equal(manifest.name,'Trivy - Installer & Scanner');
- assert.equal(manifest.version,'0.1.7');
+ assert.equal(manifest.version,'0.1.8');
  assert.equal(manifest.public,true);
 });
 
@@ -150,4 +150,17 @@ test('cache hash and hard-link report protection',async()=>{
   const p=buildArgs((n,d='')=>({command:'rootfs',target:'trivy',output:'report'}[n]??d));
   assert.throws(()=>prepareReport(p,dir),/overwrite/);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('version banner is compact, absolute, aligned and strictly verifies installer versions',()=>{
+ const {probeVersion,versionBanner}=require('../lib/cli');
+ const mock=()=>({status:0,stdout:'Version: 0.77.0\nOther details'});
+ assert.equal(probeVersion('trivy',['--version'],{expected:'0.77.0'},mock),'0.77.0');
+ assert.throws(()=>probeVersion('trivy',['--version'],{expected:'0.77.1'},mock),/mismatch/);
+ assert.throws(()=>probeVersion('trivy',['--version'],{expected:'0.77.0'},()=>({status:2})),/failed/);
+ assert.equal(probeVersion('trivy',['--version'],{},()=>({status:2})),'unknown');
+ const file=path.resolve('trivy.exe'),lines=versionBanner([['Trivy Version','0.77.0'],['Trivy Path',file]]).split('\n');
+ assert.equal(lines[0],'='.repeat(78));assert.equal(lines.at(-1),lines[0]);assert.equal(lines[1].indexOf(':'),lines[2].indexOf(':'));assert.ok(lines[2].endsWith(file));
+ assert.ok(fs.readFileSync(path.join(root,'lib/installer.js'),'utf8').includes("$ProgressPreference = 'SilentlyContinue'"));
+ assert.equal(require('../TrivyInstaller/task.json').author,'Abner Pitinga');
 });

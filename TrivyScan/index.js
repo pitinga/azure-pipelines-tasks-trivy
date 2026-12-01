@@ -1,8 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
-const {spawnSync}=require('node:child_process');
 const ado=require('./lib/ado');
-const {locateTrivy,execute}=require('./lib/cli');
+const {locateTrivy,execute,probeVersion,versionBanner}=require('./lib/cli');
 const contract=require('./contract.json');
 const native=new Map(contract.flags.map(f=>[f.name,f]));
 const nameOf=s=>s.replace(/-([a-z])/g,(_,c)=>c.toUpperCase());
@@ -65,16 +64,13 @@ function prepareReport(plan,cwd){
 }
 function stamp(file){if(!file)return null;try{const s=fs.statSync(file,{bigint:true});return s.isFile()?[s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':'):null;}catch(e){if(e.code==='ENOENT')return null;throw e;}}
 function banner(exe,cwd){
- const result=spawnSync(exe,['--version'],{cwd,encoding:'utf8',timeout:10000,maxBuffer:1024*1024,shell:false,windowsHide:true});
- const version=result.status===0?String(result.stdout).match(/^\s*Version:\s*(\S+)/m)?.[1]:'unknown';
- const v=require('./task.json').version;
- console.log(['==================================================','Azure Pipelines Trivy Task : '+[v.Major,v.Minor,v.Patch].join('.'),'Trivy CLI                  : '+(version||'unknown'),'Node.js                    : '+process.versions.node,'Azure Pipelines Agent      : '+(process.env.AGENT_VERSION||'unknown'),'=================================================='].join('\n'));
+ console.log(versionBanner([['Trivy Version',probeVersion(exe,['--version'],{cwd})],['Trivy Path',exe],['Node.js Version',process.versions.node],['Azure Pipelines Agent',process.env.AGENT_VERSION||'unknown']]));
 }
 async function main(){
  try{
   const cwd=ado.validDirectory(ado.input('workingDirectory',process.env.SYSTEM_DEFAULTWORKINGDIRECTORY||process.cwd()));
   const plan=buildArgs(),report=prepareReport(plan,cwd),before=stamp(report);
-  const executable=locateTrivy();banner(executable,cwd);
+  const executable=path.resolve(locateTrivy());banner(executable,cwd);
   try{await execute(executable,plan.args,{cwd,env:process.env});}
   finally{const after=stamp(report);if(report&&after!==null&&after!==before)console.log('Report saved: '+report);else if(report)ado.issue('Report not created or updated: '+report,'warning');}
   ado.complete('Trivy concluído.');
