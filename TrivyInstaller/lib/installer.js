@@ -106,6 +106,7 @@ async function extract(archive, dest) {
     // Microsoft.PowerShell.Archive module. Extract only the expected root entry.
     const command = [
       "$ErrorActionPreference = 'Stop'",
+      "$ProgressPreference = 'SilentlyContinue'",
       "Add-Type -AssemblyName System.IO.Compression.FileSystem",
       `$zip = [System.IO.Compression.ZipFile]::OpenRead('${safeArchive}')`,
       "try {",
