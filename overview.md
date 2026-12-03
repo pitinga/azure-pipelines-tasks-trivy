@@ -1,26 +1,25 @@
 # Trivy - Installer & Scanner for Azure Pipelines
 
-Execute o **Trivy** em pipelines Azure DevOps utilizando duas tasks independentes: uma instala e verifica o binário oficial; a outra executa análises de segurança e gera relatórios. A instalação da extensão não requer scripts manuais.
+Run Trivy in Azure DevOps using two independent Node.js 24 tasks. Install the official verified binary and run security scans without manual installation scripts.
 
-| Task | Finalidade |
+| Task | Purpose |
 | --- | --- |
-| **Trivy Installer** (`TrivyInstaller@0`) | Instala a versão estável mais recente ou uma versão fixa do Trivy, com revalidação SHA-256 do executável em cache. |
-| **Trivy Scan** (`TrivyScan@0`) | Executa análises de imagens, diretórios, repositórios Git, IaC, rootfs, SBOM e Kubernetes. |
+| **Trivy Installer** (`TrivyInstaller@0`) | Install the latest stable or a pinned version, revalidating the cached executable SHA-256. |
+| **Trivy Scan** (`TrivyScan@0`) | Scan images, directories, Git repositories, IaC, rootfs, SBOM and Kubernetes. |
 
-## 1. Instalar o Trivy
+## Install Trivy
 
 ~~~yaml
 - task: TrivyInstaller@0
-  displayName: 'Trivy | Instalar'
   inputs:
     version: 'latest'
 ~~~
 
-**Parâmetro `version`:** `latest` (padrão) consulta a última release estável oficial a cada execução. Também aceita uma versão fixa como `0.76.1`. Plataformas: Linux x64/ARM64, macOS x64/ARM64 e Windows x64. O cache é organizado por versão, sistema operacional e arquitetura. O executável é disponibilizado para as próximas etapas **do mesmo job**.
+The default version is latest; inputs can be omitted. The installer resolves the official latest stable release on every run. Pin a version such as 0.76.1 for reproducibility. Supported distributions: Linux x64/ARM64, macOS x64/ARM64 and Windows x64. The verified cache is organized by version, operating system and architecture. The binary is available to subsequent tasks in the same job.
 
-## 2. Analisar uma imagem no Azure Container Registry (ACR)
+## Scan a private ACR image
 
-Para imagens privadas, autentique-se na registry com uma *service connection* antes do scan, no mesmo job:
+Authenticate to the registry first in the same job.
 
 ~~~yaml
 steps:
@@ -28,37 +27,32 @@ steps:
   displayName: 'ACR | Login'
   inputs:
     command: 'login'
-    containerRegistry: 'MinhaServiceConnectionACR'
-
+    containerRegistry: 'MyACRServiceConnection'
 - task: TrivyInstaller@0
-  inputs:
-    version: 'latest'
-
 - task: TrivyScan@0
-  displayName: 'Trivy | Analisar imagem'
+  displayName: 'Trivy | Scan image'
   inputs:
     command: 'image'
-    target: 'meuacr.azurecr.io/minha-api:$(Build.BuildId)'
+    target: 'myacr.azurecr.io/my-api:$(Build.BuildId)'
     scanners: 'vuln,secret'
     severity: 'HIGH,CRITICAL'
     ignoreUnfixed: true
     format: 'json'
     output: '$(Build.ArtifactStagingDirectory)/trivy.json'
     exitCode: '1'
-
 - task: PublishPipelineArtifact@1
-  displayName: 'Publicar relatório'
+  displayName: 'Publish report'
   condition: always()
   inputs:
     targetPath: '$(Build.ArtifactStagingDirectory)'
     artifact: 'trivy-report'
 ~~~
 
-**Política de falha:** `exitCode: '1'` reprova o job quando o Trivy encontra achados dentro dos filtros configurados; `exitCode: '0'` apenas reporta. Erros de execução continuam reprovando a task.
+With exitCode: '1', findings matching the configured filters fail the task. With exitCode: '0', findings are reported without a severity gate; operational errors still fail.
 
-## 3. Outros tipos de análise
+## Other scans
 
-**Código-fonte / diretório local:**
+Source code or local directories:
 
 ~~~yaml
 - task: TrivyScan@0
@@ -72,7 +66,7 @@ steps:
     exitCode: '0'
 ~~~
 
-**Infraestrutura como código (Terraform, Kubernetes manifests etc.):**
+Infrastructure as code:
 
 ~~~yaml
 - task: TrivyScan@0
@@ -83,50 +77,46 @@ steps:
     format: 'table'
 ~~~
 
-**Kubernetes:** use `command: 'k8s'` e um contexto de kubeconfig válido ou `cluster` como target. Configure previamente a autenticação e as permissões do agente.
+Kubernetes: use command: 'k8s' with a valid kubeconfig context or cluster target. Configure authentication and agent permissions first.
 
-## 4. Parâmetros principais da task Trivy Scan
+## Main scan inputs
 
-| Parâmetro | Padrão | Descrição |
+| Input | Task default | Description |
 | --- | --- | --- |
-| `command` | `image` | Qualquer subcomando nativo, inclusive subcomandos compostos. |
-| `target` | depende do comando | Caminho, imagem com tag/digest, URL Git ou contexto Kubernetes. |
-| `workingDirectory` | `$(System.DefaultWorkingDirectory)` | Diretório de trabalho. |
-| `scanners` | padrão do Trivy | Ex.: `vuln,secret`, `misconfig`; varia conforme o comando. |
-| `severity` | padrão do Trivy (todas) | Ex.: `UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL`. |
-| `format` | padrão do Trivy | Qualquer formato aceito pelo subcomando. |
-| `output` | console | Caminho do arquivo de saída. |
-| `exitCode` | `0` | `0`: só informa; `1`: falha quando encontrar achados. |
-| `ignoreUnfixed` | `false` | Ignora vulnerabilidades sem correção disponível. |
-| `cacheDir` | vazio | Diretório de cache do banco de vulnerabilidades. |
-| `ignorefile` | vazio | Arquivo `.trivyignore` ou equivalente. |
-| `timeout` | vazio | Timeout, como `30m` ou `1h`. |
-| `dbRepository` | vazio | Repositório alternativo para o banco de vulnerabilidades. |
-| `skipDbUpdate` | `false` | Não atualiza o banco; exige cache preparado. |
-| `offlineScan` | `false` | Evita parte das consultas externas; exige dados locais. |
-| `insecure` | `false` | Desativa validações TLS quando aplicável (**não recomendado**). |
-| `options` | vazio | Objeto JSON de flags adicionais. |
-| `arguments` | vazio | Array JSON de argumentos posicionais. |
+| command | image | Native subcommand, including compound commands. |
+| target | empty | Positional path, image, Git URL or Kubernetes context. |
+| workingDirectory | $(System.DefaultWorkingDirectory) | Directory for relative paths. |
+| scanners | empty | Native scanner selection. |
+| severity | empty | Native severity selection. |
+| format | empty | Native output format. |
+| output | empty | Native report path. |
+| exitCode | empty | Native exit code behavior; explicit 0 or 1 controls findings gate. |
+| ignoreUnfixed | empty | Native option to ignore unfixed vulnerabilities. |
+| cacheDir | empty | Vulnerability database cache directory. |
+| ignorefile | empty | Native ignore file. |
+| timeout | empty | Native timeout, e.g. 30m or 1h. |
+| dbRepository | empty | Alternate vulnerability database repository. |
+| skipDbUpdate | empty | Skip database update; requires prepared cache. |
+| offlineScan | empty | Reduce external requests; requires local data. |
+| insecure | empty | Disable applicable TLS validation; not recommended. |
+| options | empty | JSON object of additional flags. |
+| arguments | empty | JSON array of positional arguments. |
 
-**Observação:** a disponibilidade de cada flag depende do subcomando e da versão do Trivy. Em `format: template`, use a propriedade `template`. Todas as 131 propriedades nativas estão documentadas no README. Vazio preserva os defaults nativos; true/false explícitos são encaminhados.
+Empty native inputs preserve CLI, configuration and environment defaults. Explicit false and zero are forwarded. Flag availability depends on Trivy version and command. Use template with format: template. See the [complete input reference](https://github.com/pitinga/azure-pipelines-tasks-trivy/blob/main/docs/TASK-INPUTS.md).
 
-## 5. Autenticação, segredos e relatórios
+## Authentication, secrets and reports
 
-- **ACR privado:** autentique com `Docker@2` e uma service connection ou com `AzureCLI@2` + `az acr login`. Verifique permissões de leitura da imagem.
-- **Senhas/tokens:** use variáveis secretas do Azure DevOps. Não inclua credenciais em texto puro nos argumentos ou nos arquivos YAML. Quando necessário, mapeie os segredos explicitamente para o ambiente da task.
-- **Secure Files:** para um `trivy.yaml` sensível, use `DownloadSecureFile@1` e use a propriedade `config` com `$(trivyConfig.secureFilePath)`.
-- **Relatórios:** `json` para automações, `sarif` para ferramentas de segurança, `table` para logs e `cyclonedx`/`spdx-json` para SBOM. Publique resultados com `PublishPipelineArtifact@1` e `condition: always()`.
+- For private ACR, use Docker@2 with a service connection or AzureCLI@2 with az acr login. Grant image read permission.
+- Use secret environment variables, not plaintext passwords or tokens in YAML or arguments.
+- For sensitive trivy.yaml use DownloadSecureFile@1 and pass its secureFilePath in config.
+- Use native JSON for automation, SARIF for security tools, table for logs and CycloneDX/SPDX JSON for SBOMs. Publish report artifacts with an appropriate condition such as always().
 
-## 6. Requisitos
+## Requirements and concurrent installation
 
-- Azure Pipelines agent >= 4.265.1 (executor exclusivo Node 24).
-- Acesso à Internet para releases e banco Trivy, salvo configurações offline adequadas.
-- Credenciais do ACR/Kubernetes e permissões de leitura dos alvos quando necessário.
+Azure Pipelines agent >= 4.265.1 with Node24; network access to releases and the vulnerability database unless suitable offline configuration is used; authentication and permissions for target resources.
 
-**[Documentação completa, código-fonte e exemplos YAML](https://github.com/pitinga/azure-pipelines-tasks-trivy)** · **[Suporte e problemas](https://github.com/pitinga/azure-pipelines-tasks-trivy/issues)**
+Installation uses a lock per version, OS and architecture. Waits up to 15 minutes and revalidates cache after acquisition. After abrupt termination, inspect owner.json and remove .install-lock only if no installation is active. CI validates the enabled platform matrix before packaging.
 
-*Extensão de comunidade. O Trivy é um projeto da Aqua Security; esta extensão não é oficial da Aqua Security.*
+[Documentation, source and examples](https://github.com/pitinga/azure-pipelines-tasks-trivy) · [Issue tracker](https://github.com/pitinga/azure-pipelines-tasks-trivy/issues)
 
-## Instalação concorrente e CI (0.1.7)
-
-O instalador usa lock exclusivo por versão, sistema operacional e arquitetura; aguarda até 15 minutos e revalida o cache após obter o lock. Em término abrupto, verifique `owner.json` e remova o diretório `.install-lock` somente se não houver instalação ativa. O CI valida Linux, Windows e macOS antes de empacotar o VSIX.
+Community extension. Trivy is an Aqua Security project; this is not an official Aqua Security extension.

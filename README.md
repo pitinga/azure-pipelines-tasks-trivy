@@ -24,7 +24,11 @@ The installer uses an exclusive filesystem lock per resolved Trivy version, oper
 
 The wait limit is 15 minutes. Normal completion and handled errors release the lock. After abrupt process termination, the `.install-lock` directory may remain; inspect its `owner.json` (PID, hostname, start time) and remove it only after confirming no installer owns it. Locks are never forcibly stolen based on age or PID. Network filesystems must provide atomic directory creation and rename; they are not specifically certified.
 
-CI runs Node 24 tests, real concurrent Trivy 0.76.2 installation, 131-flag contract verification and a real scan handler invocation on Linux, Windows and macOS. VSIX packaging and release run only after every platform passes.
+CI runs Node 24 tests, real concurrent Trivy installation, native flag contract verification and real scan handler invocation on the enabled platform matrix. VSIX packaging and release run only after the required checks pass.
+
+## Complete task input reference
+
+See [all Installer and Scan inputs, declared types, required status and task defaults](docs/TASK-INPUTS.md). Native input defaults are empty, not forced CLI defaults.
 
 ## Native inputs
 
