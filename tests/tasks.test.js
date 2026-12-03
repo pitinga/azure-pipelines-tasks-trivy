@@ -60,7 +60,7 @@ test('flags / exitCode validation and escapes', () => {
   assert.throws(() => buildArgs((name, fallback='') => vals[name] ?? fallback, () => false));
 });
  
-test('GitHub Actions exclusivamente Node 24', () => {
+test('GitHub Actions use only Node 24', () => {
   const workflow = fs.readFileSync(path.join(root,'.github/workflows/validate-and-package.yml'),'utf8');
   assert.match(workflow,/actions\/checkout@v7/);
   assert.match(workflow,/actions\/setup-node@v7/);
@@ -68,13 +68,13 @@ test('GitHub Actions exclusivamente Node 24', () => {
   assert.match(workflow,/node-version: '24'/);
   assert.ok(Number(process.versions.node.split('.')[0]) >= 24, 'runtime Node >=24');
   assert.equal(require('../package.json').engines.node, '>=24');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'vss-extension.json'))).version,'0.1.8');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'vss-extension.json'))).version,'0.1.9');
 });
 
 
 test('MIT license explicitly packaged and verified without changing task handlers',()=>{
  const manifest=require('../vss-extension.json');
- assert.equal(manifest.version,'0.1.8');
+ assert.equal(manifest.version,'0.1.9');
  assert.equal(require('../package.json').version,manifest.version);
  assert.equal(manifest.content.license.path,'LICENSE');
  assert.ok(manifest.files.some(f=>f.path==='LICENSE'&&f.addressable===true));
@@ -102,7 +102,7 @@ test('Marketplace public identity and product title',()=>{
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.id,'azure-pipelines-tasks-trivy');
  assert.equal(manifest.name,'Trivy - Installer & Scanner');
- assert.equal(manifest.version,'0.1.8');
+ assert.equal(manifest.version,'0.1.9');
  assert.equal(manifest.public,true);
 });
 
