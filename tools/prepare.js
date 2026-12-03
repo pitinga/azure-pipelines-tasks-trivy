@@ -9,4 +9,4 @@ for (const task of ['TrivyInstaller', 'TrivyScan']) {
     fs.copyFileSync(path.join(root, 'lib', file), path.join(target, file));
   }
 }
-console.log('Bibliotecas incluídas em cada task para execução isolada no Azure Pipelines.');
+console.log('Libraries included in each task for isolated execution in Azure Pipelines.');

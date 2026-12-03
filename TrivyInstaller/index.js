@@ -17,7 +17,7 @@ async function main() {
     ado.prependPath(path.dirname(binary));
     ado.setVariable('TRIVY_PATH', binary);
     ado.setVariable('TRIVY_VERSION', result.version);
-    ado.complete(`Trivy ${result.version} disponível para as próximas tasks deste job.`);
+    ado.complete(`Trivy ${result.version} is available for subsequent tasks in this job.`);
   } catch (err) { ado.failed(err); }
 }
 if (require.main === module) main();

@@ -9,7 +9,7 @@ function input(name, fallback = '') {
 }
 function flag(name, fallback = false) {
   const value = input(name, String(fallback)).toLowerCase();
-  if (!['true', 'false'].includes(value)) throw new Error(`Entrada ${name}: esperado true ou false.`);
+  if (!['true', 'false'].includes(value)) throw new Error(`Input ${name}: expected true or false.`);
   return value === 'true';
 }
 function escapeVso(value) {
@@ -28,7 +28,7 @@ function failed(err) {
 }
 function validDirectory(raw) {
   const dir = path.resolve(raw || process.cwd());
-  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`Diretório não encontrado: ${dir}`);
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error(`Directory not found: ${dir}`);
   return dir;
 }
 module.exports = { input, flag, escapeVso, issue, setVariable, prependPath, complete, failed, validDirectory };
