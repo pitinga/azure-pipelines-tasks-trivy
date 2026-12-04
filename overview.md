@@ -130,3 +130,23 @@ steps:
 ## Instalação concorrente e CI (0.1.7)
 
 O instalador usa lock exclusivo por versão, sistema operacional e arquitetura; aguarda até 15 minutos e revalida o cache após obter o lock. Em término abrupto, verifique `owner.json` e remova o diretório `.install-lock` somente se não houver instalação ativa. O CI valida Linux, Windows e macOS antes de empacotar o VSIX.
+
+## Complementary security extensions
+
+Extend Trivy scans with independent vulnerability detection and consolidated reporting.
+
+| Extension | Purpose | Links |
+| --- | --- | --- |
+| Grype - Installer & Scanner | Complement Trivy with Grype vulnerability scanning and Syft for SBOM workflows. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-grype) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-grype) |
+| Vulnerability Reports & Quality Gates | Consolidate native Trivy and/or Grype JSON reports, deduplicate findings and apply fix-aware security quality gates. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-vulnerability-report-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports) |
+
+All three extensions can be installed and used independently.
+
+## Explore more extensions by pitinga
+
+| Extension | Purpose | Links |
+| --- | --- | --- |
+| Azure Repos Git - Tasks | Automate Azure Repos Git operations in Azure Pipelines. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-git) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-git) |
+| Database Migration Tasks for Flyway OSS | Install, execute and audit Flyway OSS migrations. | [GitHub](https://github.com/pitinga/azure-pipelines-tasks-flyway) |
+
+[Complete extension catalog](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports/blob/main/docs/EXTENSIONS.md) · [View all Marketplace extensions](https://marketplace.visualstudio.com/publishers/pitinga) · [GitHub projects](https://github.com/pitinga)
