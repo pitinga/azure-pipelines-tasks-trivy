@@ -53,7 +53,7 @@ test('timeout fails closed without stealing an active or orphaned lock',async t=
  const original='{"pid":123,"hostname":"remote-host"}';
  await fs.writeFile(path.join(lock,'owner.json'),original);
  let called=false;
- await assert.rejects(withInstallLock(target,async()=>{called=true;},{timeoutMs:80,pollMs:10}),/Timeout aguardando lock/);
+ await assert.rejects(withInstallLock(target,async()=>{called=true;},{timeoutMs:80,pollMs:10}),/Timed out waiting for installation lock/);
  assert.equal(called,false);
  assert.equal(await fs.readFile(path.join(lock,'owner.json'),'utf8'),original);
  await fs.rm(lock,{recursive:true});

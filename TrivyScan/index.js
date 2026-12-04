@@ -73,7 +73,7 @@ async function main(){
   const executable=path.resolve(locateTrivy());banner(executable,cwd);
   try{await execute(executable,plan.args,{cwd,env:process.env});}
   finally{const after=stamp(report);if(report&&after!==null&&after!==before)console.log('Report saved: '+report);else if(report)ado.issue('Report not created or updated: '+report,'warning');}
-  ado.complete('Trivy concluído.');
+  ado.complete('Trivy completed.');
  }catch(e){ado.failed(e);}
 }
 if(require.main===module)main();

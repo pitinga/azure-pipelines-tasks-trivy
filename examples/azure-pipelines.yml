@@ -1,25 +1,25 @@
-# Exemplo: scan de uma imagem hospedada no Azure Container Registry.
-# Instale a extensão Trivy Installer & Scanner na organização Azure DevOps.
-# Defina containerRegistryServiceConnection e acrLoginServer conforme seu ambiente.
+# Example: scan an image hosted in Azure Container Registry.
+# Install the Trivy Installer & Scanner extension in the Azure DevOps organization.
+# Set the registry service connection and acrLoginServer for your environment.
 trigger:
 - main
 pool:
   vmImage: ubuntu-latest
 variables:
-  acrLoginServer: 'meuacr.azurecr.io'
-  imageName: 'minha-aplicacao'
+  acrLoginServer: 'myacr.azurecr.io'
+  imageName: 'my-application'
 steps:
 - task: Docker@2
-  displayName: Autenticar no ACR
+  displayName: Authenticate to ACR
   inputs:
     command: login
-    containerRegistry: 'MinhaConexaoACR'
+    containerRegistry: 'MyACRConnection'
 - task: TrivyInstaller@0
-  displayName: Instalar Trivy atualizado
+  displayName: Install Trivy
   inputs:
     version: latest
 - task: TrivyScan@0
-  displayName: Analisar imagem ACR
+  displayName: Scan ACR image
   inputs:
     command: image
     target: '$(acrLoginServer)/$(imageName):$(Build.BuildId)'
@@ -30,7 +30,7 @@ steps:
     exitCode: '1'
     cacheDir: '$(Pipeline.Workspace)/.trivy-cache'
 - task: PublishPipelineArtifact@1
-  displayName: Publicar relatório
+  displayName: Publish report
   condition: always()
   inputs:
     targetPath: '$(Build.ArtifactStagingDirectory)'

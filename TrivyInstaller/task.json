@@ -9,7 +9,7 @@
   "version": {
     "Major": 0,
     "Minor": 1,
-    "Patch": 4
+    "Patch": 5
   },
   "execution": {
     "Node24": {
@@ -19,15 +19,15 @@
   "id": "efb9cb60-50ec-43ac-af78-f1eecf5f9eaf",
   "name": "TrivyInstaller",
   "friendlyName": "Trivy Installer",
-  "description": "Instala Trivy com verificação SHA-256 e lock de instalação concorrente.",
-  "instanceNameFormat": "Instalar Trivy $(version)",
+  "description": "Install Trivy with SHA-256 verification and concurrent installation lock.",
+  "instanceNameFormat": "Install Trivy $(version)",
   "inputs": [
     {
       "name": "version",
       "type": "string",
-      "label": "Versão do Trivy",
+      "label": "Trivy version",
       "required": true,
-      "helpMarkDown": "`latest` consulta a última release estável oficial do Trivy a cada execução; ou informe `0.76.1` para fixar versão. Usa cache do agente por versão/arquitetura.",
+      "helpMarkDown": "`latest` resolves the official latest stable Trivy release on each run; specify `0.76.1` to pin a version. Uses the agent cache by version and architecture.",
       "defaultValue": "latest"
     }
   ]
