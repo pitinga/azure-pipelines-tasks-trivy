@@ -1,4 +1,4 @@
-name: Validate and package VSIX
+name: Validate and Package
 on:
   push:
   pull_request:
