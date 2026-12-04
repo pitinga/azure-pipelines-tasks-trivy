@@ -171,3 +171,23 @@ See [all Installer and Scan inputs, declared types, required status and task def
 The manual `publish-public.yml` workflow defaults to `publish-oidc`, which submits the existing CI-approved GitHub Release VSIX using a short-lived Marketplace credential obtained from GitHub OIDC. The `oidc-probe` mode is read-only and remains available for diagnostics. Configure the Marketplace trusted publishing policy for this repository, the workflow filename and the `marketplace-production` GitHub environment restricted to `main`. Publication checks the release digest, CI provenance, task identity and duplicate Marketplace versions. No permanent PAT or repository secret is required. Marketplace publication is manual and independent of GitHub Releases.
 
 TFX dependencies are isolated under `.github/tools/tfx` and installed using `npm ci`; `npm audit --audit-level=low` gates packaging and publication. TFX 0.24.2 is retained; glob 13.0.7 and minimatch 11.0.1 overrides address GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249. Node24 only. The tooling is not included in the VSIX. No force audit fixes or downgrade.
+
+## Complementary security extensions
+
+Extend Trivy scans with independent vulnerability detection and consolidated reporting.
+
+| Extension | Purpose | Links |
+| --- | --- | --- |
+| Grype - Installer & Scanner | Complement Trivy with Grype vulnerability scanning and Syft for SBOM workflows. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-grype) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-grype) |
+| Vulnerability Reports & Quality Gates | Consolidate native Trivy and/or Grype JSON reports, deduplicate findings and apply fix-aware security quality gates. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-vulnerability-report-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports) |
+
+All three extensions can be installed and used independently.
+
+## Explore more extensions by pitinga
+
+| Extension | Purpose | Links |
+| --- | --- | --- |
+| Azure Repos Git - Tasks | Automate Azure Repos Git operations in Azure Pipelines. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-git) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-git) |
+| Database Migration Tasks for Flyway OSS | Install, execute and audit Flyway OSS migrations. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-database-migration-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-flyway) |
+
+[Complete extension catalog](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports/blob/main/docs/EXTENSIONS.md) · [View all Marketplace extensions](https://marketplace.visualstudio.com/publishers/pitinga) · [GitHub projects](https://github.com/pitinga)

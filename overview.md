@@ -120,3 +120,23 @@ Installation uses a lock per version, OS and architecture. Waits up to 15 minute
 [Documentation, source and examples](https://github.com/pitinga/azure-pipelines-tasks-trivy) · [Issue tracker](https://github.com/pitinga/azure-pipelines-tasks-trivy/issues)
 
 Community extension. Trivy is an Aqua Security project; this is not an official Aqua Security extension.
+
+## Complementary security extensions
+
+Extend Trivy scans with independent vulnerability detection and consolidated reporting.
+
+| Extension | Purpose | Links |
+| --- | --- | --- |
+| Grype - Installer & Scanner | Complement Trivy with Grype vulnerability scanning and Syft for SBOM workflows. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-grype) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-grype) |
+| Vulnerability Reports & Quality Gates | Consolidate native Trivy and/or Grype JSON reports, deduplicate findings and apply fix-aware security quality gates. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-vulnerability-report-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports) |
+
+All three extensions can be installed and used independently.
+
+## Explore more extensions by pitinga
+
+| Extension | Purpose | Links |
+| --- | --- | --- |
+| Azure Repos Git - Tasks | Automate Azure Repos Git operations in Azure Pipelines. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-git) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-git) |
+| Database Migration Tasks for Flyway OSS | Install, execute and audit Flyway OSS migrations. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-database-migration-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-flyway) |
+
+[Complete extension catalog](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports/blob/main/docs/EXTENSIONS.md) · [View all Marketplace extensions](https://marketplace.visualstudio.com/publishers/pitinga) · [GitHub projects](https://github.com/pitinga)
