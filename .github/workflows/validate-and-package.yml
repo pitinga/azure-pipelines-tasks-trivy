@@ -55,6 +55,19 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Resolve security patch metadata (temporary diagnostic)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          cp .github/tools/tfx/package{,-lock}.json "$work/"
+          cd "$work"
+          cp package-lock.json before.json
+          npm pkg set overrides.minimatch=11.0.10
+          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+          node -e 'const a=require("./before.json").packages,b=require("./package-lock.json").packages;for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(JSON.stringify(a[k])!==JSON.stringify(b[k]))console.log("LOCK_DELTA "+JSON.stringify({path:k,before:a[k],after:b[k]}))}'
+          npm audit --audit-level=low
       - name: Create VSIX
         run: mkdir -p dist && npm run package:vsix
       - name: Verify Marketplace assets in VSIX
