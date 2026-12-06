@@ -54,11 +54,41 @@ function sameFile(a,b){
  if(key(x)===key(y))return true;
  try{const s=fs.statSync(x,{bigint:true}),t=fs.statSync(y,{bigint:true});return s.ino!==0n&&s.dev===t.dev&&s.ino===t.ino;}catch(e){if(e.code==='ENOENT')return false;throw e;}
 }
+// Native StringSlice flags accept CSV records, including quoted literal commas.
+// Read the emitted argument values without changing their native CLI semantics.
+function csvFields(raw){
+ const value=String(raw),out=[];let field='',quoted=false;
+ for(let i=0;i<value.length;i++){
+  const ch=value[i];
+  if(ch==='"'&&quoted&&value[i+1]==='"'){field+='"';i++;continue;}
+  if(ch==='"'&&(quoted||field==='')){quoted=!quoted;continue;}
+  if(ch===','&&!quoted){out.push(field);field='';continue;}
+  field+=ch;
+ }
+ if(quoted)throw Error('Unclosed quotation mark in file input CSV.');
+ out.push(field);return out;
+}
+function reportInputs(plan,cwd){
+ const inputs=[...plan.positional];
+ const scalar=['input','config','ignorefile','secretConfig','ignorePolicy','template','kubeconfig'];
+ for(const name of scalar){const v=plan.opts.get(name);if(typeof v==='string'&&v)inputs.push(v.replace(/^@/,''));}
+ const paths=new Set(['helm-values','helm-set-file','ansible-playbook','ansible-inventory','tf-vars','cf-params','config-file-schemas']);
+ for(const arg of plan.args.slice(0,plan.args.includes('--')?plan.args.indexOf('--'):plan.args.length)){
+  const eq=arg.indexOf('=');if(!arg.startsWith('--')||eq<0)continue;
+  const flag=arg.slice(2,eq);if(!paths.has(flag))continue;
+  for(let item of csvFields(arg.slice(eq+1))){
+   if(flag==='helm-set-file'){const split=item.indexOf('=');if(split<0)continue;item=item.slice(split+1);}
+   // Inventory also accepts host lists; only existing local entries are files.
+   if(flag==='ansible-inventory'&&!fs.existsSync(path.resolve(cwd,item)))continue;
+   if(item)inputs.push(item);
+  }
+ }
+ return inputs;
+}
 function prepareReport(plan,cwd){
  if(!plan.output||String(plan.output).startsWith('plugin='))return null;
  const dest=path.resolve(cwd,String(plan.output));
- const inputs=[...plan.positional];
- for(const n of ['input','config','ignorefile','secretConfig','ignorePolicy','template','kubeconfig']){const v=plan.opts.get(n);if(typeof v==='string'&&v)inputs.push(v.replace(/^@/,''));}
+ const inputs=reportInputs(plan,cwd);
  for(const input of inputs){const file=path.resolve(cwd,input);if(sameFile(dest,file))throw Error('Report must not overwrite input: '+dest);}
  fs.mkdirSync(path.dirname(dest),{recursive:true});return dest;
 }

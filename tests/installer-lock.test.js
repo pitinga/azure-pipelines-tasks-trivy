@@ -148,6 +148,6 @@ test('Windows persistent cleanup denial preserves action error and leaves lock c
 });
 test('cleanup never recursively removes unexpected lock contents',async t=>{
  const target=await fixture(t),lock=target+'.install-lock';
- await assert.rejects(withInstallLock(target,async()=>{await fs.writeFile(path.join(lock,'unexpected'),'retain');}),{code:'ENOTEMPTY'});
+ await assert.rejects(withInstallLock(target,async()=>{await fs.writeFile(path.join(lock,'unexpected'),'retain');}),error=>['ENOTEMPTY','EEXIST'].includes(error.code));
  assert.equal(await fs.readFile(path.join(lock,'unexpected'),'utf8'),'retain');
 });

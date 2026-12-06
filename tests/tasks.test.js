@@ -179,3 +179,18 @@ test('Existing releases must pass read-only provenance and VSIX validation befor
  assert.ok(existing.indexOf('download-marketplace-vsix.sh')<existing.indexOf('exit 0'));
  assert.doesNotMatch(existing,/gh release (create|edit|upload|delete)/);
 });
+
+test('Report cannot overwrite native file list inputs; non-file Helm versions and patterns remain native',t=>{
+ const os=require('node:os'),{prepareReport}=require('../TrivyScan/index');
+ const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'trivy-report-input-'));t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}));
+ fs.writeFileSync(path.join(cwd,'values.yaml'),'keep');fs.writeFileSync(path.join(cwd,'path,comma.yaml'),'keep');
+ const plan=values=>buildArgs((key,fallback='')=>values[key]??fallback);
+ for(const values of [{helmValues:'other.yaml,values.yaml'},{helmValues:'["other.yaml","values.yaml"]'},{helmSetFile:'key=values.yaml'},{ansiblePlaybook:'values.yaml'},{ansibleInventory:'values.yaml'},{tfVars:'values.yaml'},{cfParams:'values.yaml'},{configFileSchemas:'values.yaml'},{options:'{"helm-values":["values.yaml"]}'}]){
+  assert.throws(()=>prepareReport(plan({...values,output:'values.yaml'}),cwd),/overwrite/);
+ }
+ assert.throws(()=>prepareReport(plan({helmValues:'"path,comma.yaml"',output:'path,comma.yaml'}),cwd),/overwrite/);
+ fs.linkSync(path.join(cwd,'values.yaml'),path.join(cwd,'alias.yaml'));
+ assert.throws(()=>prepareReport(plan({helmValues:'values.yaml',output:'alias.yaml'}),cwd),/overwrite/);
+ assert.equal(prepareReport(plan({helmApiVersions:'apps/v1',filePatterns:'values.yaml',output:'values.yaml'}),cwd),path.join(cwd,'values.yaml'));
+ assert.equal(fs.readFileSync(path.join(cwd,'values.yaml'),'utf8'),'keep');
+});
