@@ -274,7 +274,7 @@ jobs:
           }
           async function scan(a,label){
            const report=path.join(a.temp,label+'.json'),env={...a.env,INPUT_WORKINGDIRECTORY:a.cwd};
-           if(tool==='trivy')Object.assign(env,{INPUT_COMMAND:'fs',INPUT_TARGET:'.',INPUT_SCANNERS:'vuln',INPUT_FORMAT:'json',INPUT_OUTPUT:report,INPUT_OFFLINESCAN:'true',INPUT_EXITCODE:'0',INPUT_TIMEOUT:'120s'});
+           if(tool==='trivy')Object.assign(env,{INPUT_COMMAND:'rootfs',INPUT_TARGET:'.',INPUT_SCANNERS:'vuln',INPUT_FORMAT:'json',INPUT_OUTPUT:report,INPUT_OFFLINESCAN:'true',INPUT_EXITCODE:'0',INPUT_TIMEOUT:'120s'});
            else Object.assign(env,{INPUT_TARGET:'dir:.',INPUT_OUTPUT:'json',INPUT_FILE:report,GRYPE_CHECK_FOR_APP_UPDATE:'false'});
            const r=await run(a,label,process.execPath,[path.join(repo,cap+'Scan','index.js')],env,180000);
            const doc=JSON.parse(await fsp.readFile(report,'utf8'));await fsp.unlink(report);
