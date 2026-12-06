@@ -66,15 +66,30 @@ function stamp(file){if(!file)return null;try{const s=fs.statSync(file,{bigint:t
 function banner(exe,cwd){
  console.log(versionBanner([['Trivy Version',probeVersion(exe,['--version'],{cwd})],['Trivy Path',exe],['Node.js Version',process.versions.node],['Azure Pipelines Agent',process.env.AGENT_VERSION||'unknown']]));
 }
+// A prepared cache is a job-scoped opt-in from the installer. Explicit cache
+// or configuration inputs remain native escape hatches.
+function managedEnvironment(plan, env=process.env){
+ const directory=env.PITINGA_TRIVY_DB_DIR;
+ if(!directory||plan.opts.has('cacheDir')||plan.opts.has('config')||env.TRIVY_CACHE_DIR||env.TRIVY_CONFIG)return env;
+ const result={...env,TRIVY_CACHE_DIR:directory};
+ const scans=new Set(['image','i','filesystem','fs','rootfs','repository','repo','sbom','vm','kubernetes','k8s','config']);
+ if(scans.has(plan.words[0])&&!['downloadDbOnly','downloadJavaDbOnly','help','version','generateDefaultConfig'].some(n=>String(plan.opts.get(n)).toLowerCase()==='true')){
+  result.TRIVY_SKIP_DB_UPDATE ??= 'true';
+  result.TRIVY_SKIP_JAVA_DB_UPDATE ??= 'true';
+ }
+ return result;
+}
 async function main(){
  try{
   const cwd=ado.validDirectory(ado.input('workingDirectory',process.env.SYSTEM_DEFAULTWORKINGDIRECTORY||process.cwd()));
   const plan=buildArgs(),report=prepareReport(plan,cwd),before=stamp(report);
+  if(process.env.PITINGA_TRIVY_DB_DIR&&!process.env.TRIVY_PATH)throw Error('Prepared Trivy cache requires TRIVY_PATH from TrivyInstaller in the same job.');
   const executable=path.resolve(locateTrivy());banner(executable,cwd);
-  try{await execute(executable,plan.args,{cwd,env:process.env});}
+  const env=managedEnvironment(plan);
+  try{await execute(executable,plan.args,{cwd,env});}
   finally{const after=stamp(report);if(report&&after!==null&&after!==before)console.log('Report saved: '+report);else if(report)ado.issue('Report not created or updated: '+report,'warning');}
   ado.complete('Trivy completed.');
  }catch(e){ado.failed(e);}
 }
 if(require.main===module)main();
-module.exports={buildArgs,prepareReport,sameFile,contract,main};
+module.exports={buildArgs,prepareReport,sameFile,contract,managedEnvironment,main};

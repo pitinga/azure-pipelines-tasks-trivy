@@ -1,6 +1,6 @@
 # Complete task input reference
 
-All defaults are task defaults. Empty native inputs are omitted from the command line, preserving native configuration and environment. Explicit false and zero are forwarded.
+All defaults are task defaults. Empty native inputs are omitted from the command line. Installer-prepared cache defaults are described in README; explicit native overrides remain available. Explicit false and zero are forwarded.
 
 ## TrivyInstaller@0
 
@@ -9,6 +9,8 @@ Install Trivy with SHA-256 verification and concurrent installation lock.
 | Input | Type | Required | Task default | Description |
 | --- | --- | --- | --- | --- |
 | `version` | `string` | Yes | `latest` | `latest` resolves the official latest stable Trivy release on each run; specify `0.76.1` to pin a version. Uses the agent cache by version and architecture. |
+
+| `prepareDatabase` | `boolean` | No | `true` | Prepare and update the vulnerability and Java databases in the agent tools directory using native Trivy commands. Set false for binary-only installation. |
 
 ## TrivyScan@0
 

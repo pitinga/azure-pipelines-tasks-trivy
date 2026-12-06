@@ -9,7 +9,7 @@
   "version": {
     "Major": 0,
     "Minor": 1,
-    "Patch": 5
+    "Patch": 6
   },
   "execution": {
     "Node24": {
@@ -29,6 +29,14 @@
       "required": true,
       "helpMarkDown": "`latest` resolves the official latest stable Trivy release on each run; specify `0.76.1` to pin a version. Uses the agent cache by version and architecture.",
       "defaultValue": "latest"
+    },
+    {
+      "name": "prepareDatabase",
+      "type": "boolean",
+      "label": "Prepare vulnerability databases",
+      "required": false,
+      "defaultValue": "true",
+      "helpMarkDown": "Prepare and update the vulnerability and Java databases in the agent tools directory using native Trivy commands. Set false for binary-only installation."
     }
   ]
 }
