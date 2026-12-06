@@ -174,7 +174,7 @@ test('Native CSV is forwarded intact; JSON and multiline produce repeated native
 });
 test('Existing releases must pass read-only provenance and VSIX validation before reuse',()=>{
  const script=fs.readFileSync(path.join(root,'.github/scripts/github-release.sh'),'utf8');
- const existing=script.split('if gh release view "$tag"')[1].split('\nfi\n')[0];
+ const existing=script.split('if gh release view "$tag"')[1].split(/\r?\nfi\r?\n/)[0];
  assert.match(existing,/bash \.github\/scripts\/download-marketplace-vsix\.sh/);
  assert.ok(existing.indexOf('download-marketplace-vsix.sh')<existing.indexOf('exit 0'));
  assert.doesNotMatch(existing,/gh release (create|edit|upload|delete)/);
