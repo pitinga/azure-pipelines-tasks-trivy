@@ -1,0 +1,163 @@
+name: Trivy Cache Concurrency Lab
+on:
+  push:
+    branches: [experiment/trivy-cache-concurrency]
+    paths: [.github/workflows/trivy-cache-concurrency-lab.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/experiment/trivy-cache-concurrency'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Prepare verified Trivy and fixed scan inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p trivy-lab/bin trivy-lab/seed trivy-lab/results
+          cd trivy-lab
+          archive=trivy_0.76.2_Linux-64bit.tar.gz
+          url=https://github.com/aquasecurity/trivy/releases/download/v0.76.2
+          curl -fLsS --retry 3 "$url/$archive" -o "$archive"
+          curl -fLsS --retry 3 "$url/trivy_0.76.2_checksums.txt" -o checksums.txt
+          awk -v f="$archive" '$2 == f || $2 == "*"f {print}' checksums.txt > asset.sha256
+          test "$(wc -l < asset.sha256)" = 1
+          sha256sum -c asset.sha256
+          tar -xzf "$archive" -C bin trivy
+          bin/trivy --version
+          bin/trivy image --cache-dir "$PWD/seed" --download-db-only --timeout 10m
+          test -s seed/db/trivy.db
+          test -s seed/db/metadata.json
+          docker pull alpine:3.20.3
+          docker image inspect alpine:3.20.3 > results/image-inspect.json
+          docker save alpine:3.20.3 -o image.tar
+          sha256sum seed/db/trivy.db seed/db/metadata.json image.tar > results/input-sha256.txt
+          cp seed/db/metadata.json results/db-metadata.json
+          bin/trivy --version > results/trivy-version.txt
+          { nproc; free -m; df -h .; uname -a; } > results/runner.txt
+      - name: Run real concurrent scans
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/trivy-lab"
+          python3 -u - <<'PY'
+          import concurrent.futures as cf
+          import hashlib, json, os, pathlib as P, shutil, subprocess, threading, time
+          root=P.Path.cwd()
+          seed=root/'seed'
+          results=root/'results'
+          strategies=[('shared-fs','fs',False),('shared-memory','memory',False),('isolated-fs','fs',True),('isolated-memory','memory',True)]
+          runs=[]
+          def fingerprint(report):
+              data=json.loads(report.read_text())
+              findings=[]
+              for item in data.get('Results') or []:
+                  for v in item.get('Vulnerabilities') or []:
+                      findings.append([item.get('Target'),item.get('Class'),item.get('Type'),v.get('VulnerabilityID'),v.get('PkgID'),v.get('PkgName'),v.get('InstalledVersion'),v.get('FixedVersion'),v.get('Severity')])
+              return len(findings), hashlib.sha256(json.dumps(sorted(findings,key=lambda x:json.dumps(x)),separators=(',',':')).encode()).hexdigest()
+          def rss(pid):
+              try:
+                  for line in P.Path(f'/proc/{pid}/status').read_text().splitlines():
+                      if line.startswith('VmRSS:'): return int(line.split()[1])
+              except (FileNotFoundError, ProcessLookupError): pass
+              return 0
+          def trial(name,backend,isolated,n):
+              work=root/f'work-{name}-{n}'
+              work.mkdir()
+              try:
+                  required=sum(p.stat().st_size for p in seed.rglob('*') if p.is_file())*(n if isolated else 1)
+                  if shutil.disk_usage(root).free < required+1024**3:
+                      return [{'strategy':name,'workers':n,'status':'SKIPPED_INSUFFICIENT_DISK','required_bytes':required}]
+                  start=time.monotonic()
+                  caches=[]
+                  for i in range(n if isolated else 1):
+                      cache=work/f'cache-{i}'
+                      shutil.copytree(seed,cache)
+                      caches.append(cache)
+                  copy_s=time.monotonic()-start
+                  rows=[]
+                  for phase in ('cold','warm'):
+                      barrier=threading.Barrier(n)
+                      active=set()
+                      mutex=threading.Lock()
+                      stop=threading.Event()
+                      peak=[0]
+                      def sample():
+                          while not stop.is_set():
+                              with mutex: pids=list(active)
+                              peak[0]=max(peak[0],sum(rss(pid) for pid in pids))
+                              stop.wait(.05)
+                      def scan(i):
+                          cache=caches[i if isolated else 0]
+                          report=work/f'{phase}-{i}.json'
+                          log=results/f'{name}-{n}-{phase}-{i}.log'
+                          cmd=[str(root/'bin/trivy'),'image','--cache-dir',str(cache),'--cache-backend',backend,'--skip-db-update','--skip-java-db-update','--offline-scan','--scanners','vuln','--format','json','--exit-code','0','--timeout','90s','--output',str(report),'--input',str(root/'image.tar')]
+                          barrier.wait()
+                          started=time.monotonic()
+                          code=None
+                          error=None
+                          try:
+                              with log.open('wb') as f:
+                                  p=subprocess.Popen(cmd,stdout=f,stderr=subprocess.STDOUT)
+                                  with mutex: active.add(p.pid)
+                                  try: code=p.wait(timeout=105)
+                                  except subprocess.TimeoutExpired:
+                                      p.kill()
+                                      code=p.wait()
+                                      error='external timeout'
+                                  finally:
+                                      with mutex: active.discard(p.pid)
+                          except OSError as e: error=str(e)
+                          row={'scan':i,'seconds':round(time.monotonic()-started,3),'exit_code':code,'error':error}
+                          if code==0 and report.exists():
+                              try: row['findings'],row['finding_hash']=fingerprint(report)
+                              except (OSError,ValueError) as e: row['error']=str(e)
+                          else: row['error']=error or 'scan failed or report missing'
+                          return row
+                      t=threading.Thread(target=sample,daemon=True)
+                      t.start()
+                      started=time.monotonic()
+                      try:
+                          with cf.ThreadPoolExecutor(max_workers=n) as pool:
+                              scans=list(pool.map(scan,range(n)))
+                      finally:
+                          stop.set()
+                          t.join()
+                      elapsed=time.monotonic()-started
+                      disk=sum(p.stat().st_size for cache in caches for p in cache.rglob('*') if p.is_file())
+                      row={'strategy':name,'workers':n,'phase':phase,'copy_s':round(copy_s if phase=='cold' else 0,3),'wall_s':round(elapsed,3),'peak_aggregate_rss_mib':round(peak[0]/1024,1),'cache_logical_mib':round(disk/1048576,1),'successful':sum(s['error'] is None and s['exit_code']==0 for s in scans),'scans':scans}
+                      rows.append(row)
+                      print(json.dumps({k:v for k,v in row.items() if k!='scans'}),flush=True)
+                  return rows
+              finally:
+                  shutil.rmtree(work,ignore_errors=True)
+          for n in (1,5,10):
+              for name,backend,isolated in strategies:
+                  runs.extend(trial(name,backend,isolated,n))
+                  (results/'benchmark.json').write_text(json.dumps(runs,indent=2)+'\n')
+          hashes={s['finding_hash'] for r in runs for s in r.get('scans',[]) if 'finding_hash' in s}
+          print('Distinct successful finding fingerprints:',len(hashes))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## Real Trivy cache benchmark\n\n')
+              f.write('Fixed Trivy 0.76.2 and Alpine 3.20.3 archive; identical database seed; auto-update disabled. RSS is aggregate process RSS, not unique physical RAM. One cold and one warm batch per configuration.\n\n')
+              f.write('| Strategy | Workers | Phase | Success | Copy (s) | Wall (s) | Peak RSS MiB | Cache MiB |\n|---|---:|---|---:|---:|---:|---:|---:|\n')
+              for r in runs:
+                  if 'scans' not in r:
+                      f.write(f"| {r['strategy']} | {r['workers']} | {r['status']} | — | — | — | — | — |\n")
+                      continue
+                  f.write(f"| {r['strategy']} | {r['workers']} | {r['phase']} | {r['successful']}/{r['workers']} | {r['copy_s']} | {r['wall_s']} | {r['peak_aggregate_rss_mib']} | {r['cache_logical_mib']} |\n")
+              f.write(f'\nDistinct successful finding fingerprints: {len(hashes)}.\n')
+          if len(hashes)!=1 or not any(r.get('successful',0)>0 for r in runs):
+              raise SystemExit('No successful scans or differing finding fingerprints.')
+          PY
+      - name: Preserve benchmark results and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-cache-concurrency-results
+          path: ${{ runner.temp }}/trivy-lab/results/
+          if-no-files-found: warn
+          retention-days: 14
