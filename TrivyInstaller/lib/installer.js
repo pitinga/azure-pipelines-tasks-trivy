@@ -9,7 +9,7 @@ const { Transform } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { setTimeout: delay } = require('node:timers/promises');
 const { performance } = require('node:perf_hooks');
-const { execute } = require('./cli');
+const { execute, currentSignal, checkCancellation } = require('./cli');
 
 const RELEASES = 'https://api.github.com/repos/aquasecurity/trivy/releases';
 const MAX_REDIRECTS = 8;
@@ -43,7 +43,7 @@ async function request(url, destination, maxBytes, redirects = 0) {
   const headers = { 'User-Agent': 'azure-pipelines-tasks-trivy/0.1.0', Accept: 'application/vnd.github+json' };
   if (u.hostname === 'api.github.com' && process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const res = await new Promise((resolve, reject) => {
-    const req = https.get(u, { headers, timeout: 120000 }, resolve);
+    const req = https.get(u, { headers, timeout: 120000, signal: currentSignal() }, resolve);
     req.on('timeout', () => req.destroy(new Error('Download timed out.')));
     req.once('error', reject);
   });
@@ -80,7 +80,7 @@ async function request(url, destination, maxBytes, redirects = 0) {
       callback(null, chunk);
     }
   });
-  await pipeline(res, limiter, fs.createWriteStream(destination, { flags: 'wx' }));
+  await pipeline(res, limiter, fs.createWriteStream(destination, { flags: 'wx' }), {signal:currentSignal()});
   return destination;
 }
 async function getText(url, size = 5 * 1024 * 1024) { return (await request(url, null, size)).toString('utf8'); }
@@ -140,18 +140,35 @@ async function verifiedCache(binary,marker) {
 // mkdir is atomic on supported local filesystems. A lock is never stolen by
 // timeout, PID or timestamp: a paused process or a remote host may still own it.
 // The timeout fails closed, and a crash orphan requires deliberate cleanup.
+// Retry only transient Windows cleanup errors on paths owned by this process.
+async function releaseOwnedPath(operation,filename,settings){
+ const start=performance.now();
+ const budget=settings.cleanupTimeoutMs??2000;
+ for(;;){
+  try{await operation(filename);return;}
+  catch(error){
+   if(error.code==='ENOENT')return;
+   const remaining=budget-(performance.now()-start);
+   if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(error.code)||remaining<=0)throw error;
+   await delay(Math.min(settings.pollMs??500,remaining));
+  }
+ }
+}
 async function withInstallLock(targetDir, action, settings = {}) {
   const timeoutMs = settings.timeoutMs ?? 15 * 60 * 1000;
   const pollMs = settings.pollMs ?? 500;
   if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || !Number.isFinite(pollMs) || pollMs <= 0) {
     throw new Error('Invalid installation lock timeout or poll interval.');
   }
+  const signal=currentSignal();
+  checkCancellation(signal);
   const lock = targetDir + '.install-lock';
   await fsp.mkdir(path.dirname(targetDir), {recursive:true});
   const start = performance.now();
   let waiting = false;
   let deniedSince;
   for (;;) {
+    checkCancellation(signal);
     try {
       await fsp.mkdir(lock, {mode:0o700});
       break;
@@ -177,7 +194,7 @@ async function withInstallLock(targetDir, action, settings = {}) {
         deniedSince ??= now;
         const retry = Math.min(timeoutMs - (now - start), 2000 - (now - deniedSince));
         if (retry <= 0) throw permissionError;
-        await delay(Math.min(pollMs, retry));
+        await delay(Math.min(pollMs, retry),undefined,{signal});
         continue;
       }
       deniedSince = undefined;
@@ -191,18 +208,25 @@ async function withInstallLock(targetDir, action, settings = {}) {
         throw new Error('Timed out waiting for installation lock: ' + lock +
           '. Check owner.json and remove the lock manually only if no installation is active.');
       }
-      await delay(Math.min(pollMs, remaining));
+      await delay(Math.min(pollMs, remaining),undefined,{signal});
     }
   }
   const owner = path.join(lock,'owner.json');
+  let primary;
   try {
     await fsp.writeFile(owner, JSON.stringify({pid:process.pid,hostname:os.hostname(),startedAt:new Date().toISOString()})+'\n', {flag:'wx',mode:0o600});
+    checkCancellation(signal);
     return await action();
-  } finally {
+  } catch(error) { primary=error; throw error; } finally {
     // Only the acquiring process reaches this cleanup. Do not remove recursively:
     // unexpected files indicate an invalid lock requiring operator inspection.
-    try { await fsp.unlink(owner); } catch(e) { if(e.code !== 'ENOENT') throw e; }
-    await fsp.rmdir(lock);
+    try {
+      await releaseOwnedPath(fsp.unlink,owner,settings);
+      await releaseOwnedPath(fsp.rmdir,lock,settings);
+    } catch(error) {
+      if(primary)throw new Error(primary.message+'; installation lock cleanup failed: '+error.message,{cause:primary});
+      throw error;
+    }
   }
 }
 async function install(version, cacheRoot) {
@@ -240,6 +264,7 @@ async function install(version, cacheRoot) {
     const stagedBin=await extract(archive, staged);
     if(!(await fsp.lstat(stagedBin)).isFile())throw Error('Invalid extracted executable');
     await fsp.writeFile(path.join(staged, '.verified'), (await sha256(stagedBin))+'\n');
+    checkCancellation();
     if (fs.existsSync(targetDir)) await fsp.rm(targetDir, { recursive: true, force: true });
     await fsp.rename(staged, targetDir);
     return { version: actual, binary: targetBin, cached: false };

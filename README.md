@@ -22,7 +22,7 @@ For source scans set command: fs and target: $(Build.SourcesDirectory). For data
 
 The installer uses an exclusive filesystem lock per resolved Trivy version, operating system and architecture. Agents that share the same local tools cache serialize installation, recheck SHA-256 inside the lock and reuse the completed installation. Temporary installation files are staged on the cache filesystem and published by rename. Scans are not serialized. No new dependency is required.
 
-The wait limit is 15 minutes. Normal completion and handled errors release the lock. After abrupt process termination, the `.install-lock` directory may remain; inspect its `owner.json` (PID, hostname, start time) and remove it only after confirming no installer owns it. Locks are never forcibly stolen based on age or PID. Network filesystems must provide atomic directory creation and rename; they are not specifically certified.
+The wait limit for an observable valid lock is 15 minutes. Unobservable Windows EPERM is retried for at most two seconds to distinguish transient deletion from persistent permission denial. Normal completion and handled errors release the lock. After abrupt process termination, the `.install-lock` directory may remain; inspect its `owner.json` (PID, hostname, start time) and remove it only after confirming no installer owns it. Locks are never forcibly stolen based on age or PID. Network filesystems must provide atomic directory creation and rename; they are not specifically certified.
 
 CI runs Node 24 tests, real concurrent Trivy installation, native flag contract verification and real scan handler invocation on the enabled platform matrix. VSIX packaging and release run only after the required checks pass.
 
@@ -177,7 +177,7 @@ See [all Installer and Scan inputs, declared types, required status and task def
 
 The manual `publish-public.yml` workflow defaults to `publish-oidc`, which submits the existing CI-approved GitHub Release VSIX using a short-lived Marketplace credential obtained from GitHub OIDC. The `oidc-probe` mode is read-only and remains available for diagnostics. Configure the Marketplace trusted publishing policy for this repository, the workflow filename and the `marketplace-production` GitHub environment restricted to `main`. Publication checks the release digest, CI provenance, task identity and duplicate Marketplace versions. No permanent PAT or repository secret is required. Marketplace publication is manual and independent of GitHub Releases.
 
-TFX dependencies are isolated under `.github/tools/tfx` and installed using `npm ci`; `npm audit --audit-level=low` gates packaging and publication. TFX 0.24.2 is retained; glob 13.0.7 and minimatch 11.0.1 overrides address GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249. Node24 only. The tooling is not included in the VSIX. No force audit fixes or downgrade.
+TFX dependencies are isolated under `.github/tools/tfx` and installed using `npm ci`; `npm audit --audit-level=low` gates packaging and publication. The exact TFX version and overrides are maintained in [.github/tools/tfx/package.json](.github/tools/tfx/package.json) and its lockfile. Node24 only. The tooling is not included in the VSIX. No force audit fixes or downgrade.
 
 ## Complementary security extensions
 
@@ -198,3 +198,8 @@ All three extensions can be installed and used independently.
 | Database Migration Tasks for Flyway OSS | Install, execute and audit Flyway OSS migrations. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-database-migration-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-flyway) |
 
 [Complete extension catalog](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports/blob/main/docs/EXTENSIONS.md) · [View all Marketplace extensions](https://marketplace.visualstudio.com/publishers/pitinga) · [GitHub projects](https://github.com/pitinga)
+
+
+### Cancellation and lock recovery
+
+When the Node task receives SIGINT, SIGTERM or Windows SIGBREAK, it requests cancellation, stops the active direct native child (escalating after one second on Unix), waits for closure, and prevents subsequent native commands or success publication. Installer HTTP requests and lock waits observe cancellation. This supplements Azure agent process-tree cleanup; it cannot guarantee cleanup after forced termination or of detached descendants. Windows lock cleanup retries transient permission/busy errors for a bounded two seconds without recursive deletion or lock stealing. Persistent failures leave the lock for operator inspection. A valid observed lock has a 15-minute wait; an unobservable Windows EPERM has a short two-second permission-error retry budget. Native database recovery and Azure cancellation remain subject to native tool and agent behavior.

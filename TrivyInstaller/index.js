@@ -35,5 +35,5 @@ async function main() {
     ado.complete(`Trivy ${result.version} is available for subsequent tasks in this job.`);
   } catch (err) { ado.failed(err); }
 }
-if (require.main === module) main();
+if(require.main===module)require('./lib/cli').runTask(main);
 module.exports = { main, prepareDatabase };

@@ -87,9 +87,9 @@ async function main(){
   const executable=path.resolve(locateTrivy());banner(executable,cwd);
   const env=managedEnvironment(plan);
   try{await execute(executable,plan.args,{cwd,env});}
-  finally{const after=stamp(report);if(report&&after!==null&&after!==before)console.log('Report saved: '+report);else if(report)ado.issue('Report not created or updated: '+report,'warning');}
+  finally{const after=stamp(report);if(report&&!require('./lib/cli').currentSignal()?.aborted&&after!==null&&after!==before)console.log('Report saved: '+report);else if(report)ado.issue('Report not created or updated: '+report,'warning');}
   ado.complete('Trivy completed.');
  }catch(e){ado.failed(e);}
 }
-if(require.main===module)main();
+if(require.main===module)require('./lib/cli').runTask(main);
 module.exports={buildArgs,prepareReport,sameFile,contract,managedEnvironment,main};
