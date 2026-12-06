@@ -22,7 +22,7 @@ async function main() {
       path.join(os.homedir(), '.trivy-task-tools');
     const result = await install(version, cacheRoot);
     const binary = path.resolve(result.binary);
-    const actual = probeVersion(binary, ['--version'], {expected:result.version});
+    const actual = await probeVersion(binary, ['--version'], {expected:result.version});
     console.log(versionBanner([['Trivy Version',actual],['Trivy Path',binary]]));
     ado.prependPath(path.dirname(binary));
     ado.setVariable('TRIVY_PATH', binary);

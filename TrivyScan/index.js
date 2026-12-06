@@ -93,8 +93,8 @@ function prepareReport(plan,cwd){
  fs.mkdirSync(path.dirname(dest),{recursive:true});return dest;
 }
 function stamp(file){if(!file)return null;try{const s=fs.statSync(file,{bigint:true});return s.isFile()?[s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':'):null;}catch(e){if(e.code==='ENOENT')return null;throw e;}}
-function banner(exe,cwd){
- console.log(versionBanner([['Trivy Version',probeVersion(exe,['--version'],{cwd})],['Trivy Path',exe],['Node.js Version',process.versions.node],['Azure Pipelines Agent',process.env.AGENT_VERSION||'unknown']]));
+async function banner(exe,cwd){
+ console.log(versionBanner([['Trivy Version',await probeVersion(exe,['--version'],{cwd})],['Trivy Path',exe],['Node.js Version',process.versions.node],['Azure Pipelines Agent',process.env.AGENT_VERSION||'unknown']]));
 }
 // A prepared cache is a job-scoped opt-in from the installer. Explicit cache
 // or configuration inputs remain native escape hatches.
@@ -114,7 +114,7 @@ async function main(){
   const cwd=ado.validDirectory(ado.input('workingDirectory',process.env.SYSTEM_DEFAULTWORKINGDIRECTORY||process.cwd()));
   const plan=buildArgs(),report=prepareReport(plan,cwd),before=stamp(report);
   if(process.env.PITINGA_TRIVY_DB_DIR&&!process.env.TRIVY_PATH)throw Error('Prepared Trivy cache requires TRIVY_PATH from TrivyInstaller in the same job.');
-  const executable=path.resolve(locateTrivy());banner(executable,cwd);
+  const executable=path.resolve(locateTrivy());await banner(executable,cwd);
   const env=managedEnvironment(plan);
   try{await execute(executable,plan.args,{cwd,env});}
   finally{const after=stamp(report);if(report&&!require('./lib/cli').currentSignal()?.aborted&&after!==null&&after!==before)console.log('Report saved: '+report);else if(report)ado.issue('Report not created or updated: '+report,'warning');}

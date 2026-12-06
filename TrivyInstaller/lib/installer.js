@@ -140,23 +140,24 @@ async function verifiedCache(binary,marker) {
 // mkdir is atomic on supported local filesystems. A lock is never stolen by
 // timeout, PID or timestamp: a paused process or a remote host may still own it.
 // The timeout fails closed, and a crash orphan requires deliberate cleanup.
+const LOCK_BUDGETS=Object.freeze({contentionMs:15*60*1000,permissionMs:2000,cleanupMs:2000,pollMs:500});
 // Retry only transient Windows cleanup errors on paths owned by this process.
 async function releaseOwnedPath(operation,filename,settings){
  const start=performance.now();
- const budget=settings.cleanupTimeoutMs??2000;
+ const budget=settings.cleanupTimeoutMs??LOCK_BUDGETS.cleanupMs;
  for(;;){
   try{await operation(filename);return;}
   catch(error){
    if(error.code==='ENOENT')return;
    const remaining=budget-(performance.now()-start);
    if(process.platform!=='win32'||!['EPERM','EACCES','EBUSY'].includes(error.code)||remaining<=0)throw error;
-   await delay(Math.min(settings.pollMs??500,remaining));
+   await delay(Math.min(settings.pollMs??LOCK_BUDGETS.pollMs,remaining));
   }
  }
 }
 async function withInstallLock(targetDir, action, settings = {}) {
-  const timeoutMs = settings.timeoutMs ?? 15 * 60 * 1000;
-  const pollMs = settings.pollMs ?? 500;
+  const timeoutMs = settings.timeoutMs ?? LOCK_BUDGETS.contentionMs;
+  const pollMs = settings.pollMs ?? LOCK_BUDGETS.pollMs;
   if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || !Number.isFinite(pollMs) || pollMs <= 0) {
     throw new Error('Invalid installation lock timeout or poll interval.');
   }
@@ -192,7 +193,7 @@ async function withInstallLock(targetDir, action, settings = {}) {
       if (!entry && denied) {
         const now = performance.now();
         deniedSince ??= now;
-        const retry = Math.min(timeoutMs - (now - start), 2000 - (now - deniedSince));
+        const retry = Math.min(timeoutMs - (now - start), LOCK_BUDGETS.permissionMs - (now - deniedSince));
         if (retry <= 0) throw permissionError;
         await delay(Math.min(pollMs, retry),undefined,{signal});
         continue;
@@ -271,4 +272,4 @@ async function install(version, cacheRoot) {
   } finally { await fsp.rm(temp, { recursive: true, force: true }); }
   });
 }
-module.exports = { releaseName, platformAsset, parseChecksum, install, getText, verifiedCache, withInstallLock };
+module.exports = { LOCK_BUDGETS, releaseName, platformAsset, parseChecksum, install, getText, verifiedCache, withInstallLock };
