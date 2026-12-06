@@ -2,7 +2,12 @@ name: Trivy Managed Agent Database Integration
 on:
   push:
     branches: [task/pds-006-agent-local-database]
-    paths: [.github/workflows/trivy-managed-db-integration.yml]
+    paths:
+      - .github/workflows/trivy-managed-db-integration.yml
+      - 'lib/**'
+      - 'TrivyInstaller/**'
+      - 'TrivyScan/**'
+      - 'tests/**'
   workflow_dispatch:
 permissions:
   contents: read
