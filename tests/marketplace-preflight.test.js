@@ -18,3 +18,28 @@ test('Marketplace preflight accepts stable version changes and reports failed st
  const mismatch=run('1.3.0','1.2.6');assert.equal(mismatch.status,1);assert.match(mismatch.stderr,/Version mismatch/);
  const branch=run('1.3.0','1.3.0',{GITHUB_REF:'refs/heads/feature'});assert.equal(branch.status,1);assert.match(branch.stderr,/restricted to the expected repository and main branch/);
 });
+
+test('Release provenance rejects wrong asset, digest, tag and duplicate notes before download',{skip:process.platform!=='linux'},t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'release-provenance-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const sha='a'.repeat(40),digest='b'.repeat(64),asset='pitinga.azure-pipelines-tasks-trivy-0.1.12.vsix';
+ const release={draft:false,prerelease:false,tag_name:'v0.1.12',body:'CI run: 42\nSource commit: '+sha+'\nSHA-256: '+digest+'\n',assets:[{name:asset,state:'uploaded',digest:'sha256:'+digest}]};
+ const tag={object:{type:'commit',sha}};
+ fs.writeFileSync(path.join(dir,'gh'),`#!/bin/sh
+case "$2" in
+ */releases/tags/*) cat "$RUNNER_TEMP/release.json";;
+ */git/ref/tags/*) cat "$RUNNER_TEMP/tag.json";;
+ */actions/runs/*) exit 42;;
+ *) exit 43;;
+esac
+`,{mode:0o755});
+ for(const file of ['vss-extension.json','package.json'])fs.writeFileSync(path.join(dir,file),'{"version":"0.1.12"}');
+ const env={...process.env,GITHUB_REPOSITORY:'pitinga/azure-pipelines-tasks-trivy',GITHUB_REF:'refs/heads/main',RUNNER_TEMP:dir,PATH:dir+path.delimiter+process.env.PATH};
+ function run(r=release,tg=tag){
+  fs.writeFileSync(path.join(dir,'release.json'),JSON.stringify(r));fs.writeFileSync(path.join(dir,'tag.json'),JSON.stringify(tg));
+  return spawnSync('bash',[script],{cwd:dir,env,encoding:'utf8'});
+ }
+ const valid=run();assert.equal(valid.status,42,valid.stderr);assert.match(valid.stderr,/Fetch approved CI run metadata/);
+ for(const [r,tg] of [[{...release,assets:[{...release.assets[0],name:'wrong.vsix'}]},tag],[{...release,assets:[{...release.assets[0],digest:'sha256:'+'c'.repeat(64)}]},tag],[release,{object:{type:'commit',sha:'c'.repeat(40)}}],[{...release,body:release.body+'CI run: 99\n'},tag],[{...release,assets:[...release.assets,{name:'extra'}]},tag]]){
+  const result=run(r,tg);assert.equal(result.status,1,result.stderr);assert.match(result.stderr,/Validate release metadata, asset digest and tag provenance/);
+ }
+});

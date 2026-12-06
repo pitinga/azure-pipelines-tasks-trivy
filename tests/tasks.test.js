@@ -62,19 +62,19 @@ test('flags / exitCode validation and escapes', () => {
  
 test('GitHub Actions use only Node 24', () => {
   const workflow = fs.readFileSync(path.join(root,'.github/workflows/validate-and-package.yml'),'utf8');
-  assert.match(workflow,/actions\/checkout@v7/);
-  assert.match(workflow,/actions\/setup-node@v7/);
-  assert.match(workflow,/actions\/upload-artifact@v7/);
+  assert.match(workflow,/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/);
+  assert.match(workflow,/actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/);
+  assert.match(workflow,/actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9/);
   assert.match(workflow,/node-version: '24'/);
   assert.ok(Number(process.versions.node.split('.')[0]) >= 24, 'runtime Node >=24');
   assert.equal(require('../package.json').engines.node, '>=24');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'vss-extension.json'))).version,'0.1.11');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'vss-extension.json'))).version,'0.1.12');
 });
 
 
 test('MIT license explicitly packaged and verified without changing task handlers',()=>{
  const manifest=require('../vss-extension.json');
- assert.equal(manifest.version,'0.1.11');
+ assert.equal(manifest.version,'0.1.12');
  assert.equal(require('../package.json').version,manifest.version);
  assert.equal(manifest.content.license.path,'LICENSE');
  assert.ok(manifest.files.some(f=>f.path==='LICENSE'&&f.addressable===true));
@@ -102,7 +102,7 @@ test('Marketplace public identity and product title',()=>{
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.id,'azure-pipelines-tasks-trivy');
  assert.equal(manifest.name,'Trivy - Installer & Scanner');
- assert.equal(manifest.version,'0.1.11');
+ assert.equal(manifest.version,'0.1.12');
  assert.equal(manifest.public,true);
 });
 
@@ -152,15 +152,53 @@ test('cache hash and hard-link report protection',async()=>{
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 
-test('version banner is compact, absolute, aligned and strictly verifies installer versions',()=>{
+test('version banner is compact, absolute, aligned and strictly verifies installer versions',async()=>{
  const {probeVersion,versionBanner}=require('../lib/cli');
  const mock=()=>({status:0,stdout:'Version: 0.77.0\nOther details'});
- assert.equal(probeVersion('trivy',['--version'],{expected:'0.77.0'},mock),'0.77.0');
- assert.throws(()=>probeVersion('trivy',['--version'],{expected:'0.77.1'},mock),/mismatch/);
- assert.throws(()=>probeVersion('trivy',['--version'],{expected:'0.77.0'},()=>({status:2})),/failed/);
- assert.equal(probeVersion('trivy',['--version'],{},()=>({status:2})),'unknown');
+ assert.equal(await probeVersion('trivy',['--version'],{expected:'0.77.0'},mock),'0.77.0');
+ await assert.rejects(()=>probeVersion('trivy',['--version'],{expected:'0.77.1'},mock),/mismatch/);
+ await assert.rejects(()=>probeVersion('trivy',['--version'],{expected:'0.77.0'},()=>({status:2})),/failed/);
+ assert.equal(await probeVersion('trivy',['--version'],{},()=>({status:2})),'unknown');
  const file=path.resolve('trivy.exe'),lines=versionBanner([['Trivy Version','0.77.0'],['Trivy Path',file]]).split('\n');
  assert.equal(lines[0],'='.repeat(78));assert.equal(lines.at(-1),lines[0]);assert.equal(lines[1].indexOf(':'),lines[2].indexOf(':'));assert.ok(lines[2].endsWith(file));
  assert.ok(fs.readFileSync(path.join(root,'lib/installer.js'),'utf8').includes("$ProgressPreference = 'SilentlyContinue'"));
  assert.equal(require('../TrivyInstaller/task.json').author,'Abner Pitinga');
+});
+
+test('Native CSV is forwarded intact; JSON and multiline produce repeated native flags',()=>{
+ const make=values=>buildArgs((key,fallback='')=>values[key]??fallback).args;
+ assert.deepEqual(make({severity:'HIGH,CRITICAL',scanners:'vuln,secret'}).slice(1).sort(),['--scanners=vuln,secret','--severity=HIGH,CRITICAL'].sort());
+ for(const severity of ['["HIGH","CRITICAL"]','HIGH\nCRITICAL'])assert.deepEqual(make({severity}),['image','--severity=HIGH','--severity=CRITICAL']);
+ assert.ok(make({skipDirs:'"path,with,commas"'}).includes('--skip-dirs="path,with,commas"'));
+ assert.deepEqual(make({arguments:'["path,with,commas"]'}),['image','--','path,with,commas']);
+});
+test('Existing releases must pass read-only provenance and VSIX validation before reuse',()=>{
+ const script=fs.readFileSync(path.join(root,'.github/scripts/github-release.sh'),'utf8');
+ const existing=script.split('if gh release view "$tag"')[1].split(/\r?\nfi\r?\n/)[0];
+ assert.match(existing,/bash \.github\/scripts\/download-marketplace-vsix\.sh/);
+ assert.ok(existing.indexOf('download-marketplace-vsix.sh')<existing.indexOf('exit 0'));
+ assert.doesNotMatch(existing,/gh release (create|edit|upload|delete)/);
+});
+
+test('Report cannot overwrite native file list inputs; non-file Helm versions and patterns remain native',t=>{
+ const os=require('node:os'),{prepareReport}=require('../TrivyScan/index');
+ const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'trivy-report-input-'));t.after(()=>fs.rmSync(cwd,{recursive:true,force:true}));
+ fs.writeFileSync(path.join(cwd,'values.yaml'),'keep');fs.writeFileSync(path.join(cwd,'path,comma.yaml'),'keep');
+ const plan=values=>buildArgs((key,fallback='')=>values[key]??fallback);
+ for(const values of [{helmValues:'other.yaml,values.yaml'},{helmValues:'["other.yaml","values.yaml"]'},{helmSetFile:'key=values.yaml'},{ansiblePlaybook:'values.yaml'},{ansibleInventory:'values.yaml'},{tfVars:'values.yaml'},{cfParams:'values.yaml'},{configFileSchemas:'values.yaml'},{options:'{"helm-values":["values.yaml"]}'}]){
+  assert.throws(()=>prepareReport(plan({...values,output:'values.yaml'}),cwd),/overwrite/);
+ }
+ assert.throws(()=>prepareReport(plan({helmValues:'"path,comma.yaml"',output:'path,comma.yaml'}),cwd),/overwrite/);
+ fs.linkSync(path.join(cwd,'values.yaml'),path.join(cwd,'alias.yaml'));
+ assert.throws(()=>prepareReport(plan({helmValues:'values.yaml',output:'alias.yaml'}),cwd),/overwrite/);
+ assert.equal(prepareReport(plan({helmApiVersions:'apps/v1',filePatterns:'values.yaml',output:'values.yaml'}),cwd),path.join(cwd,'values.yaml'));
+ assert.equal(fs.readFileSync(path.join(cwd,'values.yaml'),'utf8'),'keep');
+});
+
+test('Workflow actions use immutable full commit pins',()=>{
+ const fs=require('node:fs'),path=require('node:path'),dir=path.resolve(__dirname,'../.github/workflows');
+ for(const file of fs.readdirSync(dir).filter(f=>/\.ya?ml$/.test(f))){
+  const source=fs.readFileSync(path.join(dir,file),'utf8');
+  for(const match of source.matchAll(/^\s*(?:-\s+)?uses:\s+(actions\/[a-z-]+)@(\S+)/gm))assert.match(match[2],/^[0-9a-f]{40}$/i,file+': '+match[1]);
+ }
 });

@@ -31,12 +31,12 @@ pkgversion=$(node -p "require('./package.json').version")
 [[ "$artifact" != flyway ]] || artifact="flyway-tasks-v$version-vsix"
 tag="v$version"
 if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-  draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
-  prerelease=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)
-  n=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
-  [[ "$draft" == false && "$prerelease" == false && "$n" -ge 1 ]] || { echo "::error::Existing release draft/pre-release or empty"; exit 1; }
-  gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null
-  echo "::notice::Public release $tag already exists. No changes to tag or assets."
+  # Reuse the read-only provenance and exact VSIX verification used before
+  # Marketplace submission. The original release may belong to an earlier
+  # main commit with the same version (documentation/CI-only changes).
+  # Never replace a published asset or move its tag.
+  bash .github/scripts/download-marketplace-vsix.sh
+  echo "::notice::Public release $tag already exists and passed provenance and VSIX validation. No changes to tag or assets."
   exit 0
 fi
 if old=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then

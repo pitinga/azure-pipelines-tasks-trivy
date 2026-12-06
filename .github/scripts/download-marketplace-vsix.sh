@@ -32,9 +32,10 @@ body=r['body']
 run=re.search(r'^CI run: (\d+)$',body,re.M)
 sha=re.search(r'^Source commit: ([0-9a-f]{40})$',body,re.M)
 digest=re.search(r'^SHA-256: ([0-9a-f]{64})$',body,re.M)
+assert all(len(re.findall(pattern,body,re.M))==1 for pattern in (r'^CI run: (\d+)$',r'^Source commit: ([0-9a-f]{40})$',r'^SHA-256: ([0-9a-f]{64})$')), "Expected unique provenance fields in release notes."
 assert run and sha and digest and tag['object']['sha']==sha[1], "Release CI run, commit or SHA-256 metadata missing or tag commit mismatched."
 assets=[a for a in r['assets'] if a['name']==os.environ['RELEASE_ASSET']]
-assert len(assets)==1 and assets[0]['state']=='uploaded', "Expected exactly one uploaded VSIX asset with the required name."
+assert len(r['assets'])==1 and len(assets)==1 and assets[0]['state']=='uploaded', "Expected exactly one uploaded VSIX asset with the required name."
 assert assets[0]['digest']=='sha256:'+digest[1], "Release asset digest differs from release notes SHA-256."
 (tmp/'marketplace-run-id').write_text(run[1])
 (tmp/'marketplace-sha').write_text(sha[1])

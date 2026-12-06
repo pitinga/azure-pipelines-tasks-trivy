@@ -54,27 +54,72 @@ function sameFile(a,b){
  if(key(x)===key(y))return true;
  try{const s=fs.statSync(x,{bigint:true}),t=fs.statSync(y,{bigint:true});return s.ino!==0n&&s.dev===t.dev&&s.ino===t.ino;}catch(e){if(e.code==='ENOENT')return false;throw e;}
 }
+// Native StringSlice flags accept CSV records, including quoted literal commas.
+// Read the emitted argument values without changing their native CLI semantics.
+function csvFields(raw){
+ const value=String(raw),out=[];let field='',quoted=false;
+ for(let i=0;i<value.length;i++){
+  const ch=value[i];
+  if(ch==='"'&&quoted&&value[i+1]==='"'){field+='"';i++;continue;}
+  if(ch==='"'&&(quoted||field==='')){quoted=!quoted;continue;}
+  if(ch===','&&!quoted){out.push(field);field='';continue;}
+  field+=ch;
+ }
+ if(quoted)throw Error('Unclosed quotation mark in file input CSV.');
+ out.push(field);return out;
+}
+function reportInputs(plan,cwd){
+ const inputs=[...plan.positional];
+ const scalar=['input','config','ignorefile','secretConfig','ignorePolicy','template','kubeconfig'];
+ for(const name of scalar){const v=plan.opts.get(name);if(typeof v==='string'&&v)inputs.push(v.replace(/^@/,''));}
+ const paths=new Set(['helm-values','helm-set-file','ansible-playbook','ansible-inventory','tf-vars','cf-params','config-file-schemas']);
+ for(const arg of plan.args.slice(0,plan.args.includes('--')?plan.args.indexOf('--'):plan.args.length)){
+  const eq=arg.indexOf('=');if(!arg.startsWith('--')||eq<0)continue;
+  const flag=arg.slice(2,eq);if(!paths.has(flag))continue;
+  for(let item of csvFields(arg.slice(eq+1))){
+   if(flag==='helm-set-file'){const split=item.indexOf('=');if(split<0)continue;item=item.slice(split+1);}
+   // Inventory also accepts host lists; only existing local entries are files.
+   if(flag==='ansible-inventory'&&!fs.existsSync(path.resolve(cwd,item)))continue;
+   if(item)inputs.push(item);
+  }
+ }
+ return inputs;
+}
 function prepareReport(plan,cwd){
  if(!plan.output||String(plan.output).startsWith('plugin='))return null;
  const dest=path.resolve(cwd,String(plan.output));
- const inputs=[...plan.positional];
- for(const n of ['input','config','ignorefile','secretConfig','ignorePolicy','template','kubeconfig']){const v=plan.opts.get(n);if(typeof v==='string'&&v)inputs.push(v.replace(/^@/,''));}
+ const inputs=reportInputs(plan,cwd);
  for(const input of inputs){const file=path.resolve(cwd,input);if(sameFile(dest,file))throw Error('Report must not overwrite input: '+dest);}
  fs.mkdirSync(path.dirname(dest),{recursive:true});return dest;
 }
 function stamp(file){if(!file)return null;try{const s=fs.statSync(file,{bigint:true});return s.isFile()?[s.dev,s.ino,s.size,s.mtimeNs,s.ctimeNs].join(':'):null;}catch(e){if(e.code==='ENOENT')return null;throw e;}}
-function banner(exe,cwd){
- console.log(versionBanner([['Trivy Version',probeVersion(exe,['--version'],{cwd})],['Trivy Path',exe],['Node.js Version',process.versions.node],['Azure Pipelines Agent',process.env.AGENT_VERSION||'unknown']]));
+async function banner(exe,cwd){
+ console.log(versionBanner([['Trivy Version',await probeVersion(exe,['--version'],{cwd})],['Trivy Path',exe],['Node.js Version',process.versions.node],['Azure Pipelines Agent',process.env.AGENT_VERSION||'unknown']]));
+}
+// A prepared cache is a job-scoped opt-in from the installer. Explicit cache
+// or configuration inputs remain native escape hatches.
+function managedEnvironment(plan, env=process.env){
+ const directory=env.PITINGA_TRIVY_DB_DIR;
+ if(!directory||plan.opts.has('cacheDir')||plan.opts.has('config')||env.TRIVY_CACHE_DIR||env.TRIVY_CONFIG)return env;
+ const result={...env,TRIVY_CACHE_DIR:directory};
+ const scans=new Set(['image','i','filesystem','fs','rootfs','repository','repo','sbom','vm','kubernetes','k8s','config']);
+ if(scans.has(plan.words[0])&&!['downloadDbOnly','downloadJavaDbOnly','help','version','generateDefaultConfig'].some(n=>String(plan.opts.get(n)).toLowerCase()==='true')){
+  result.TRIVY_SKIP_DB_UPDATE ??= 'true';
+  result.TRIVY_SKIP_JAVA_DB_UPDATE ??= 'true';
+ }
+ return result;
 }
 async function main(){
  try{
   const cwd=ado.validDirectory(ado.input('workingDirectory',process.env.SYSTEM_DEFAULTWORKINGDIRECTORY||process.cwd()));
   const plan=buildArgs(),report=prepareReport(plan,cwd),before=stamp(report);
-  const executable=path.resolve(locateTrivy());banner(executable,cwd);
-  try{await execute(executable,plan.args,{cwd,env:process.env});}
-  finally{const after=stamp(report);if(report&&after!==null&&after!==before)console.log('Report saved: '+report);else if(report)ado.issue('Report not created or updated: '+report,'warning');}
+  if(process.env.PITINGA_TRIVY_DB_DIR&&!process.env.TRIVY_PATH)throw Error('Prepared Trivy cache requires TRIVY_PATH from TrivyInstaller in the same job.');
+  const executable=path.resolve(locateTrivy());await banner(executable,cwd);
+  const env=managedEnvironment(plan);
+  try{await execute(executable,plan.args,{cwd,env});}
+  finally{const after=stamp(report);if(report&&!require('./lib/cli').currentSignal()?.aborted&&after!==null&&after!==before)console.log('Report saved: '+report);else if(report)ado.issue('Report not created or updated: '+report,'warning');}
   ado.complete('Trivy completed.');
  }catch(e){ado.failed(e);}
 }
-if(require.main===module)main();
-module.exports={buildArgs,prepareReport,sameFile,contract,main};
+if(require.main===module)require('./lib/cli').runTask(main);
+module.exports={buildArgs,prepareReport,sameFile,contract,managedEnvironment,main};
