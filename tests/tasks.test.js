@@ -62,9 +62,9 @@ test('flags / exitCode validation and escapes', () => {
  
 test('GitHub Actions use only Node 24', () => {
   const workflow = fs.readFileSync(path.join(root,'.github/workflows/validate-and-package.yml'),'utf8');
-  assert.match(workflow,/actions\/checkout@v7/);
-  assert.match(workflow,/actions\/setup-node@v7/);
-  assert.match(workflow,/actions\/upload-artifact@v7/);
+  assert.match(workflow,/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/);
+  assert.match(workflow,/actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/);
+  assert.match(workflow,/actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9/);
   assert.match(workflow,/node-version: '24'/);
   assert.ok(Number(process.versions.node.split('.')[0]) >= 24, 'runtime Node >=24');
   assert.equal(require('../package.json').engines.node, '>=24');
@@ -193,4 +193,12 @@ test('Report cannot overwrite native file list inputs; non-file Helm versions an
  assert.throws(()=>prepareReport(plan({helmValues:'values.yaml',output:'alias.yaml'}),cwd),/overwrite/);
  assert.equal(prepareReport(plan({helmApiVersions:'apps/v1',filePatterns:'values.yaml',output:'values.yaml'}),cwd),path.join(cwd,'values.yaml'));
  assert.equal(fs.readFileSync(path.join(cwd,'values.yaml'),'utf8'),'keep');
+});
+
+test('Workflow actions use immutable full commit pins',()=>{
+ const fs=require('node:fs'),path=require('node:path'),dir=path.resolve(__dirname,'../.github/workflows');
+ for(const file of fs.readdirSync(dir).filter(f=>/\.ya?ml$/.test(f))){
+  const source=fs.readFileSync(path.join(dir,file),'utf8');
+  for(const match of source.matchAll(/^\s*(?:-\s+)?uses:\s+(actions\/[a-z-]+)@(\S+)/gm))assert.match(match[2],/^[0-9a-f]{40}$/i,file+': '+match[1]);
+ }
 });
