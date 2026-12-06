@@ -165,6 +165,17 @@ jobs:
           assert manifest(cache(a))==ma and sha(exe_a)==ha
           assert manifest(cache(b))==mb
           event('isolation-verified',reader_scans=len(reads),overlap_update=overlap,a_binary_unchanged=True,a_db_unchanged=True,b_distinct_tools=True,b_distinct_db=True,job_b_seconds=b_end-b_start)
+          # The pinned native CLI parses StringSlice flags itself. Verify CSV, JSON,
+          # and newline inputs against identical source and database, not just argv.
+          def csv_scan(label,severity,scanners):
+              cwd,env=a
+              env=dict(env,TRIVY_PATH=str(exe_a),INPUT_COMMAND='image',INPUT_INPUT=str(cwd/'image.tar'),INPUT_CACHEDIR=str(cache(a)),INPUT_SKIPDBUPDATE='true',INPUT_SKIPJAVADBUPDATE='true',INPUT_CACHEBACKEND='fs',INPUT_SCANNERS=scanners,INPUT_SEVERITY=severity,INPUT_FORMAT='json',INPUT_OUTPUT=str(cwd/(label+'.json')),INPUT_OFFLINESCAN='true',INPUT_EXITCODE='0')
+              pair=launch(label,['node',repo/'TrivyScan'/'index.js'],cwd,env),cwd/(label+'.json')
+              return scan_finish(pair)[2]
+          csv=csv_scan('csv-native','HIGH,CRITICAL','vuln')
+          assert csv==csv_scan('csv-json','["HIGH","CRITICAL"]','["vuln"]')
+          assert csv==csv_scan('csv-newline','HIGH\nCRITICAL','vuln')
+          event('csv-native-equivalence',status='PASS',fingerprint=csv)
           # Sequential next job on each agent reuses its own installation and DB. No two jobs on one agent.
           for agent,exe,ref,label in ((a,exe_a,ref_a,'a'),(b,exe_b,ref_b,'b')):
               same,log=install_checked(agent,'warm-install-'+label)

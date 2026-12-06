@@ -32,6 +32,157 @@ body=r['body']
 run=re.search(r'^CI run: (\d+)$',body,re.M)
 sha=re.search(r'^Source commit: ([0-9a-f]{40})$',body,re.M)
 digest=re.search(r'^SHA-256: ([0-9a-f]{64})$',body,re.M)
+assert all(len(re.findall(pattern,body,re.M))==1 for pattern in (r'^CI run: (\d+) "Release CI run, commit or SHA-256 metadata missing or tag commit mismatched."
+assets=[a for a in r['assets'] if a['name']==os.environ['RELEASE_ASSET']]
+assert len(r['assets'])==1 and len(assets)==1 and assets[0]['state']=='uploaded', "Expected exactly one uploaded VSIX asset with the required name."
+assert assets[0]['digest']=='sha256:'+digest[1], "Release asset digest differs from release notes SHA-256."
+(tmp/'marketplace-run-id').write_text(run[1])
+(tmp/'marketplace-sha').write_text(sha[1])
+(tmp/'marketplace-digest').write_text(digest[1])
+PY
+run_id=$(cat "$RUNNER_TEMP/marketplace-run-id")
+stage="Fetch approved CI run metadata"
+gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" > "$RUNNER_TEMP/marketplace-ci.json"
+stage="Validate approved CI run and source commit"
+python3 - <<'PY'
+import json,os
+from pathlib import Path
+tmp=Path(os.environ['RUNNER_TEMP'])
+r=json.loads((tmp/'marketplace-ci.json').read_text())
+assert r['name'] in ('Validate and Package', 'Validate and package VSIX'), "Unexpected CI workflow name."
+assert r['status']=='completed' and r['conclusion']=='success', "Approved CI run is not completed successfully."
+assert r['head_sha']==(tmp/'marketplace-sha').read_text(), "CI source commit differs from release tag commit."
+assert r['head_branch']=='main' and r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY'], "CI did not run on the expected repository and main branch."
+assert r['event'] in ('push','workflow_dispatch'), "PR runs cannot authorize Marketplace publication."
+PY
+stage="Download exact release VSIX"
+mkdir -p dist
+gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir dist
+stage="Verify downloaded VSIX SHA-256"
+printf '%s  %s\n' "$(cat "$RUNNER_TEMP/marketplace-digest")" "dist/$asset" | sha256sum --check --strict
+stage="Validate VSIX package contents"
+npm run verify:vsix
+stage="Validate VSIX manifest and task identities"
+RELEASE_ASSET="$asset" python3 - <<'PY'
+import json,os,zipfile,xml.etree.ElementTree as ET
+m=json.load(open('vss-extension.json'))
+assert m['public'] is True and m['publisher']=='pitinga' and m['id']=='azure-pipelines-tasks-trivy', "Source manifest identity or public flag mismatch."
+with zipfile.ZipFile('dist/'+os.environ['RELEASE_ASSET']) as z:
+    root=ET.fromstring(z.read('extension.vsixmanifest'))
+    identity=next(x for x in root.iter() if x.tag.endswith('Identity'))
+    assert identity.attrib['Id']==m['id'] and identity.attrib['Publisher']==m['publisher'] and identity.attrib['Version']==m['version'], "VSIX identity, publisher or version mismatch."
+    for c in m['contributions']:
+        if c['type']!='ms.vss-distributed-task.task':continue
+        name=c['properties']['name']
+        task=json.loads(z.read(name+'/task.json'))
+        current=json.load(open(name+'/task.json'))
+        assert task['id']==current['id'] and task['version']==current['version'], "VSIX task ID or version mismatch."
+        assert task['version']['Major']==0 and list(task['execution'])==['Node24'], "Unexpected VSIX task major or runtime."
+print('Verified immutable GitHub Release VSIX and CI provenance; no rebuild.')
+PY
+
+printf 'Marketplace preflight passed: verified release %s, approved CI and VSIX integrity.\n' "$tag"
+,r'^Source commit: ([0-9a-f]{40}) "Release CI run, commit or SHA-256 metadata missing or tag commit mismatched."
+assets=[a for a in r['assets'] if a['name']==os.environ['RELEASE_ASSET']]
+assert len(assets)==1 and assets[0]['state']=='uploaded', "Expected exactly one uploaded VSIX asset with the required name."
+assert assets[0]['digest']=='sha256:'+digest[1], "Release asset digest differs from release notes SHA-256."
+(tmp/'marketplace-run-id').write_text(run[1])
+(tmp/'marketplace-sha').write_text(sha[1])
+(tmp/'marketplace-digest').write_text(digest[1])
+PY
+run_id=$(cat "$RUNNER_TEMP/marketplace-run-id")
+stage="Fetch approved CI run metadata"
+gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" > "$RUNNER_TEMP/marketplace-ci.json"
+stage="Validate approved CI run and source commit"
+python3 - <<'PY'
+import json,os
+from pathlib import Path
+tmp=Path(os.environ['RUNNER_TEMP'])
+r=json.loads((tmp/'marketplace-ci.json').read_text())
+assert r['name'] in ('Validate and Package', 'Validate and package VSIX'), "Unexpected CI workflow name."
+assert r['status']=='completed' and r['conclusion']=='success', "Approved CI run is not completed successfully."
+assert r['head_sha']==(tmp/'marketplace-sha').read_text(), "CI source commit differs from release tag commit."
+assert r['head_branch']=='main' and r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY'], "CI did not run on the expected repository and main branch."
+assert r['event'] in ('push','workflow_dispatch'), "PR runs cannot authorize Marketplace publication."
+PY
+stage="Download exact release VSIX"
+mkdir -p dist
+gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir dist
+stage="Verify downloaded VSIX SHA-256"
+printf '%s  %s\n' "$(cat "$RUNNER_TEMP/marketplace-digest")" "dist/$asset" | sha256sum --check --strict
+stage="Validate VSIX package contents"
+npm run verify:vsix
+stage="Validate VSIX manifest and task identities"
+RELEASE_ASSET="$asset" python3 - <<'PY'
+import json,os,zipfile,xml.etree.ElementTree as ET
+m=json.load(open('vss-extension.json'))
+assert m['public'] is True and m['publisher']=='pitinga' and m['id']=='azure-pipelines-tasks-trivy', "Source manifest identity or public flag mismatch."
+with zipfile.ZipFile('dist/'+os.environ['RELEASE_ASSET']) as z:
+    root=ET.fromstring(z.read('extension.vsixmanifest'))
+    identity=next(x for x in root.iter() if x.tag.endswith('Identity'))
+    assert identity.attrib['Id']==m['id'] and identity.attrib['Publisher']==m['publisher'] and identity.attrib['Version']==m['version'], "VSIX identity, publisher or version mismatch."
+    for c in m['contributions']:
+        if c['type']!='ms.vss-distributed-task.task':continue
+        name=c['properties']['name']
+        task=json.loads(z.read(name+'/task.json'))
+        current=json.load(open(name+'/task.json'))
+        assert task['id']==current['id'] and task['version']==current['version'], "VSIX task ID or version mismatch."
+        assert task['version']['Major']==0 and list(task['execution'])==['Node24'], "Unexpected VSIX task major or runtime."
+print('Verified immutable GitHub Release VSIX and CI provenance; no rebuild.')
+PY
+
+printf 'Marketplace preflight passed: verified release %s, approved CI and VSIX integrity.\n' "$tag"
+,r'^SHA-256: ([0-9a-f]{64}) "Release CI run, commit or SHA-256 metadata missing or tag commit mismatched."
+assets=[a for a in r['assets'] if a['name']==os.environ['RELEASE_ASSET']]
+assert len(assets)==1 and assets[0]['state']=='uploaded', "Expected exactly one uploaded VSIX asset with the required name."
+assert assets[0]['digest']=='sha256:'+digest[1], "Release asset digest differs from release notes SHA-256."
+(tmp/'marketplace-run-id').write_text(run[1])
+(tmp/'marketplace-sha').write_text(sha[1])
+(tmp/'marketplace-digest').write_text(digest[1])
+PY
+run_id=$(cat "$RUNNER_TEMP/marketplace-run-id")
+stage="Fetch approved CI run metadata"
+gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" > "$RUNNER_TEMP/marketplace-ci.json"
+stage="Validate approved CI run and source commit"
+python3 - <<'PY'
+import json,os
+from pathlib import Path
+tmp=Path(os.environ['RUNNER_TEMP'])
+r=json.loads((tmp/'marketplace-ci.json').read_text())
+assert r['name'] in ('Validate and Package', 'Validate and package VSIX'), "Unexpected CI workflow name."
+assert r['status']=='completed' and r['conclusion']=='success', "Approved CI run is not completed successfully."
+assert r['head_sha']==(tmp/'marketplace-sha').read_text(), "CI source commit differs from release tag commit."
+assert r['head_branch']=='main' and r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY'], "CI did not run on the expected repository and main branch."
+assert r['event'] in ('push','workflow_dispatch'), "PR runs cannot authorize Marketplace publication."
+PY
+stage="Download exact release VSIX"
+mkdir -p dist
+gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir dist
+stage="Verify downloaded VSIX SHA-256"
+printf '%s  %s\n' "$(cat "$RUNNER_TEMP/marketplace-digest")" "dist/$asset" | sha256sum --check --strict
+stage="Validate VSIX package contents"
+npm run verify:vsix
+stage="Validate VSIX manifest and task identities"
+RELEASE_ASSET="$asset" python3 - <<'PY'
+import json,os,zipfile,xml.etree.ElementTree as ET
+m=json.load(open('vss-extension.json'))
+assert m['public'] is True and m['publisher']=='pitinga' and m['id']=='azure-pipelines-tasks-trivy', "Source manifest identity or public flag mismatch."
+with zipfile.ZipFile('dist/'+os.environ['RELEASE_ASSET']) as z:
+    root=ET.fromstring(z.read('extension.vsixmanifest'))
+    identity=next(x for x in root.iter() if x.tag.endswith('Identity'))
+    assert identity.attrib['Id']==m['id'] and identity.attrib['Publisher']==m['publisher'] and identity.attrib['Version']==m['version'], "VSIX identity, publisher or version mismatch."
+    for c in m['contributions']:
+        if c['type']!='ms.vss-distributed-task.task':continue
+        name=c['properties']['name']
+        task=json.loads(z.read(name+'/task.json'))
+        current=json.load(open(name+'/task.json'))
+        assert task['id']==current['id'] and task['version']==current['version'], "VSIX task ID or version mismatch."
+        assert task['version']['Major']==0 and list(task['execution'])==['Node24'], "Unexpected VSIX task major or runtime."
+print('Verified immutable GitHub Release VSIX and CI provenance; no rebuild.')
+PY
+
+printf 'Marketplace preflight passed: verified release %s, approved CI and VSIX integrity.\n' "$tag"
+)), "Expected unique provenance fields in release notes."
 assert run and sha and digest and tag['object']['sha']==sha[1], "Release CI run, commit or SHA-256 metadata missing or tag commit mismatched."
 assets=[a for a in r['assets'] if a['name']==os.environ['RELEASE_ASSET']]
 assert len(assets)==1 and assets[0]['state']=='uploaded', "Expected exactly one uploaded VSIX asset with the required name."
